@@ -44,6 +44,11 @@ Shared definitions, used by every metric below:
 | Average finishing position | 1 | mean of `position_number` | one row per group | season so far, classified starts | `race_result.position_number` |
 | Average places gained | 1 | mean of `positions_gained` | one row per group | season so far, classified starts | `race_result.positions_gained` |
 | Finishing rate | 1 | classified starts divided by starts | one row per group | season so far, starts | `race_result.position_number`, `race_result.position_text` |
+| Expected points by grid slot | 2 | mean Grand Prix points of all starts (every team) from each grid position | one row per grid position | season so far, starts | `race_result.grid_position_number`, `race_result.points` |
+| Points per start | 2 | Grand Prix points divided by starts | one row per group | season so far, starts | `race_result.points` |
+| One-lap speed cost | 2 | top three's mean expected points from their grid slots, minus Haas's (11.95 minus 0.85 = 11.10 after round 12) | one row (Haas against the top three) | season so far, starts | expected points by grid slot |
+| Finishing cost | 2 | (top three's finishing rate minus Haas's) times Haas's points per classified start ((63/69 minus 20/24) times 1.00 = 0.08 after round 12) | one row | season so far, starts | finishing rate, `race_result.points` |
+| Race pace cost | 2 | the points-per-start gap minus one-lap speed cost minus finishing cost (11.71 minus 11.10 minus 0.08 = 0.53 after round 12); labelled "race pace and everything else" because it holds whatever grid slot and finishing don't explain | one row | season so far, starts | points per start, the two costs above |
 
 ## Data sources
 
