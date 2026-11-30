@@ -104,5 +104,12 @@ Values are for 2026 results through round 12, computed unrounded and compared to
 - **AC-5** (question 2): Given 2026 results through round 12, when screen 1 loads with the default filter, then the points-per-start gap is 11.70, split into one-lap speed 11.10, race pace and everything else 0.53, and finishing 0.08, and the three parts add up to the gap within 0.01.
 - **AC-6** (question 2): Given 2026 results through round 12, when screen 1 loads with the default filter, then the standings totals shown are Haas 21, Mercedes 425, Ferrari 338 and McLaren 263, equal to `race_constructor_standing` after round 12.
 - **AC-7** (question 2): Given any "Through round" value from 1 to 12, when screen 1 loads with that value, then the top three and their standings totals equal `race_constructor_standing` after that round.
+- **AC-8** (question 3): Given 2026 results through round 12, when screen 2 loads with the default filter, then the mechanical failure rate is 3 of 24 entries (12.5%) for Haas and 6 of 72 (8.3%) for the top three, and the incident rate is 1 of 24 (4.2%) and 3 of 72 (4.2%).
+- **AC-9** (question 3): Given the two McLaren cars that did not start round 2 with `reason_retired` Electrical, when screen 2 loads, then both count as mechanical failures among the top three's 72 race entries.
+- **AC-10** (question 4): Given 2026 results through round 12, when screen 2 loads with the default filter, then the points lost to mechanical failures are 0.07 per entry for Haas and 0.86 for the top three, and the figure is labelled an estimate.
+- **AC-11** (question 5): Given 2026 results through round 12, when screen 3 loads with the default filter, then the per-stop gap shows one value for each of the 12 races, and its season mean is Haas 1.71 s slower.
+- **AC-12** (question 5): Given screen 3 is showing, when Elena reads the pit-lane figures, then the screen states that pit-lane time includes driving through the lane, not only the stop itself.
+- **AC-13** (question 6): Given 2026 results through round 12, when screen 3 loads with the default filter, then the per-race total pit-lane gap is Haas 0.14 s less than the top three, over 11 races.
+- **AC-14** (question 6): Given 2026 results through round 12, when screen 3 loads with the default filter, then stops per classified car are 1.60 for Haas (32 stops in 20 finishes) and 1.75 for the top three (110 in 63).
 
 ## Out of scope
