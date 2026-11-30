@@ -95,4 +95,14 @@ Filters:
 
 ## Acceptance criteria
 
+Values are for 2026 results through round 12, computed unrounded and compared to two decimal places.
+
+- **AC-1** (question 1): Given 2026 results through round 12, when screen 1 loads with the default filter, then Haas's average qualifying position is 15.21 and the top three's is 4.00.
+- **AC-2** (question 1): Given 2026 results through round 12, when screen 1 loads with the default filter, then the Q1 gap to fastest is 1.55% for Haas and 0.45% for the top three.
+- **AC-3** (question 1): Given 2026 results through round 12, when screen 1 loads with the default filter, then the average finishing position in classified starts is 12.75 for Haas and 4.35 for the top three, and average places gained are 1.65 and -0.25.
+- **AC-4** (question 1): Given 2026 results through round 12, when screen 1 loads with the default filter, then the finishing rate is 20 of 24 (83.3%) for Haas and 63 of 69 (91.3%) for the top three.
+- **AC-5** (question 2): Given 2026 results through round 12, when screen 1 loads with the default filter, then the points-per-start gap is 11.70, split into one-lap speed 11.10, race pace and everything else 0.53, and finishing 0.08, and the three parts add up to the gap within 0.01.
+- **AC-6** (question 2): Given 2026 results through round 12, when screen 1 loads with the default filter, then the standings totals shown are Haas 21, Mercedes 425, Ferrari 338 and McLaren 263, equal to `race_constructor_standing` after round 12.
+- **AC-7** (question 2): Given any "Through round" value from 1 to 12, when screen 1 loads with that value, then the top three and their standings totals equal `race_constructor_standing` after that round.
+
 ## Out of scope
