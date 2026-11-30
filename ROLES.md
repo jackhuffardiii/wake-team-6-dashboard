@@ -39,6 +39,7 @@ One row per person. The same role may appear on more than one row.
 |---|---|---|
 | Jack Huffard | jackhuffardiii | The Captain/Delivery Lead |
 | Simon Malone | malosj26-pixel | Data Lead |
+| Mariana Pestana | MarianaPestana | Design Lead |
 
 ## Side quests
 
