@@ -14,7 +14,8 @@ Everything marked **Proposed** is our reading of the email, not something Elena 
 | Term | Proposed meaning |
 |---|---|
 | Top teams | Constructors in positions 1–3 of the 2026 constructor standings after the latest race with results |
-| Midfield | Constructors in positions 4–7 of the same standings |
+| Midfield | Constructors in positions 5–8 of the same standings (after round 12: Racing Bulls, Alpine, Haas, Audi) |
+| Position 4 | Reported on its own, in neither group. After round 12 this is Red Bull on 186 points, far closer to 3rd (McLaren, 263) than to 5th (Racing Bulls, 66), so putting it in the midfield would make the midfield look stronger than it is |
 | Halcyon ("we") | Halcyon is not in the database. We compare the top group with the midfield average and use that as Halcyon's benchmark |
 | This season | 2026 through round 12 (last result 23 Aug 2026). The other 11 rounds have not been run, and every 2026 figure says "after round 12" |
 | Official standings | `season_constructor_standing` for completed seasons, and the standings after round 12 for 2026 |
@@ -56,9 +57,9 @@ Everything marked **Proposed** is our reading of the email, not something Elena 
 
 **Original:** When teams have climbed from the midfield to the front in the last twenty seasons, what improved first?
 
-**Clarified:** Between 2006 and 2025, when a constructor moved from positions 4–7 to positions 1–3 within two seasons, which of the question 1 measures (one-lap speed, race pace, finishing) improved first, and which pit-stop or reliability measures changed alongside them?
+**Clarified:** Between 2006 and 2025, when a constructor moved from positions 5–8 to positions 1–3 within two seasons, which of the question 1 measures (one-lap speed, race pace, finishing) improved first, and which pit-stop or reliability measures changed alongside them?
 
-- **Climb (Proposed):** finishing positions 4–7 in one season and 1–3 in one of the next two.
+- **Climb (Proposed):** finishing positions 5–8 in one season and 1–3 in one of the next two.
 - Measures are positions and shares, not raw points or lap times, because the points scale changed in 2010 and the qualifying format changed in 2006.
 - Expect only a handful of climbs. Results are shown as individual team stories, not as a proven formula.
 - **Risk:** 2026 brought a major rules reset, so a path that worked before 2026 may not repeat.
@@ -67,6 +68,6 @@ Everything marked **Proposed** is our reading of the email, not something Elena 
 
 ## Open questions for Elena
 
-1. Are top = positions 1–3 and midfield = positions 4–7 the right groups?
+1. Are top = positions 1–3 and midfield = positions 5–8 the right groups, with 4th (Red Bull this year) reported on its own?
 2. Should 2026 figures use rounds 1–12 only, or does she want the 2025 full season alongside for context?
 3. For question 4, is "within two seasons" the right window for a climb?
