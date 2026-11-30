@@ -37,6 +37,14 @@ Shared definitions, used by every metric below:
 - Top-three figure: pooled across all six top-three cars, so each start counts once, not an average of the three team averages.
 - Points: every per-race conversion uses Grand Prix points, `COALESCE(race_result.points, 0)`. Each screen also shows the standings total (Grand Prix plus sprint, from `race_constructor_standing.points`) as the tie-out figure. After round 12 the two parts add up exactly: Haas 20 + 1 = 21, Mercedes 365 + 60 = 425, Ferrari 290 + 48 = 338, McLaren 210 + 53 = 263.
 
+| Metric | Question | Formula | Granularity | Filters | Source |
+|---|---|---|---|---|---|
+| Average qualifying position | 1 | mean of `position_number` | one row per group (Haas, top three) | season so far | `qualifying_result.position_number` |
+| Q1 gap to fastest (%) | 1 | per race, the car's `q1_millis` divided by the fastest `q1_millis` in that race, minus 1; then the mean, times 100 | one row per group | season so far, cars with a Q1 time | `qualifying_result.q1_millis` |
+| Average finishing position | 1 | mean of `position_number` | one row per group | season so far, classified starts | `race_result.position_number` |
+| Average places gained | 1 | mean of `positions_gained` | one row per group | season so far, classified starts | `race_result.positions_gained` |
+| Finishing rate | 1 | classified starts divided by starts | one row per group | season so far, starts | `race_result.position_number`, `race_result.position_text` |
+
 ## Data sources
 
 ## Screens and interactions
