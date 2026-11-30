@@ -56,8 +56,24 @@ Shared definitions, used by every metric below:
 | Pit-lane time per race gap (s) | 6 | per race, mean total pit time per classified Haas car minus the same for top-three cars; then the mean across races; a classified car with no stops counts as 0 (0.14 s less for Haas over 11 races after round 12) | one row per race, plus the season mean | season so far, classified starts, races with a classified car in both groups | `pit_stop.time_millis`, `race_result.position_number` |
 | Stops per classified car | 6 | stops divided by classified starts | one row per group | season so far, classified starts | `pit_stop`, `race_result.position_number` |
 | Points lost to mechanical failures, per entry | 4 | sum of expected points by grid slot over each mechanical failure, divided by race entries; labelled an estimate | one row per group | season so far, race entries | expected points by grid slot, `race_result.grid_position_number` |
+| Climb | 7 | a constructor in positions 5 to 8 of the final standings in year Y and 1 to 3 in year Y+1 or Y+2, counted once from the last midfield season (seven climbs: BMW Sauber 2006 to 2007, Red Bull 2008 to 2009, Mercedes 2012 to 2013, Williams 2012 to 2014, McLaren 2018 to 2020, Ferrari 2020 to 2021, McLaren 2022 to 2024) | one row per climb | 2006 to 2025 | `season_constructor_standing.position_number`, `season_constructor_standing.year` |
+| Season measures | 8 | the question 1 and 3 definitions (Q1 gap %, average finishing position, finishing rate, mechanical failure rate) over a full season; pit stops as the team's median stop minus the field's median stop in each race, averaged over the season | one row per constructor per season | seasons in each climb window | `qualifying_result.q1_millis`, `race_result`, `pit_stop.time_millis` |
+| Season rank on each measure | 8 | the team's rank among all teams that season on that measure, 1 = best | one row per constructor, season and measure | seasons in each climb window | season measures |
+| Change in rank | 8 | rank in the last midfield season minus rank in the first top-three season; the largest improvement is the measure that changed most | one row per climb and measure | the seven climbs | season rank on each measure |
 
 ## Data sources
+
+All tables are in the `public` schema of the `gridline` database, through `dashboard/db.py`. Each was confirmed with a read-only query on 30 November 2026.
+
+| Table or view | Columns used | Used for |
+|---|---|---|
+| `race` | `id`, `year`, `round` | season filter, rounds run so far |
+| `race_result` | `race_id`, `driver_id`, `constructor_id`, `position_number`, `position_text`, `points`, `grid_position_number`, `positions_gained`, `reason_retired` | starts, classified finishes, Grand Prix points, grid slots, retirements |
+| `qualifying_result` | `race_id`, `constructor_id`, `position_number`, `q1_millis` | qualifying position, Q1 gap |
+| `pit_stop` | `race_id`, `driver_id`, `constructor_id`, `time_millis` | pit-lane time per stop and per race |
+| `race_constructor_standing` | `race_id`, `constructor_id`, `position_number`, `points` | top three after the latest race, standings tie-out |
+| `season_constructor_standing` | `year`, `constructor_id`, `position_number` | final standings for the climbs |
+| `sprint_race_result` | `race_id`, `constructor_id`, `points` | tie-out check only (Grand Prix plus sprint equals standings) |
 
 ## Screens and interactions
 
