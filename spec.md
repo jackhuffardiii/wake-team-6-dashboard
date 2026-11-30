@@ -111,5 +111,11 @@ Values are for 2026 results through round 12, computed unrounded and compared to
 - **AC-12** (question 5): Given screen 3 is showing, when Elena reads the pit-lane figures, then the screen states that pit-lane time includes driving through the lane, not only the stop itself.
 - **AC-13** (question 6): Given 2026 results through round 12, when screen 3 loads with the default filter, then the per-race total pit-lane gap is Haas 0.14 s less than the top three, over 11 races.
 - **AC-14** (question 6): Given 2026 results through round 12, when screen 3 loads with the default filter, then stops per classified car are 1.60 for Haas (32 stops in 20 finishes) and 1.75 for the top three (110 in 63).
+- **AC-15** (question 7): Given final standings from 2006 to 2025, when screen 4 loads with the default filter, then it lists exactly seven climbs: BMW Sauber 2006 to 2007, Red Bull 2008 to 2009, Mercedes 2012 to 2013, Williams 2012 to 2014, McLaren 2018 to 2020, Ferrari 2020 to 2021 and McLaren 2022 to 2024.
+- **AC-16** (question 7): Given Red Bull finished 5th in 2007, 7th in 2008 and 2nd in 2009, when screen 4 loads, then Red Bull appears once, as 2008 to 2009.
+- **AC-17** (question 8): Given the Mercedes 2012 to 2013 climb, when it is selected in the climb dropdown, then the ranks shown are Q1 gap 8 to 1, average finishing position 5 to 2, finishing rate 10 to 2, mechanical failures 10 to 4 and pit stops 4 to 3, and finishing rate is marked as changed most.
+- **AC-18** (question 8): Given all seven climbs, when screen 4 loads with the default filter, then "changed most" is marked as follows: BMW Sauber Q1 gap, mechanical failures and pit stops (tied); Red Bull Q1 gap; Williams Q1 gap and finishing rate (tied); Mercedes finishing rate; McLaren 2020 mechanical failures; Ferrari finishing rate; McLaren 2024 mechanical failures.
+- **AC-19** (question 8): Given the climb dropdown, when a single climb is selected, then only that climb's ranks are shown, and when "All seven climbs" is selected, all seven are shown.
+- **AC-20** (question 8): Given screen 4 is showing, when Elena reads it, then it states that seven climbs show patterns rather than a formula and that 2026 brought a major rules reset.
 
 ## Out of scope
