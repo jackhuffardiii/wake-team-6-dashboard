@@ -35,6 +35,7 @@ Shared definitions, used by every metric below:
 - Start: a `race_result` row whose `position_text` is not DNQ, DNPQ, DNS, DNP or EX.
 - Classified: a start with `position_number` not null.
 - Top-three figure: pooled across all six top-three cars, so each start counts once, not an average of the three team averages.
+- Points: every per-race conversion uses Grand Prix points, `COALESCE(race_result.points, 0)`. Each screen also shows the standings total (Grand Prix plus sprint, from `race_constructor_standing.points`) as the tie-out figure. After round 12 the two parts add up exactly: Haas 20 + 1 = 21, Mercedes 365 + 60 = 425, Ferrari 290 + 48 = 338, McLaren 210 + 53 = 263.
 
 ## Data sources
 
