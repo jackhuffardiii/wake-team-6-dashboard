@@ -16,6 +16,11 @@ Brief question 2: how many points do breakdowns cost us compared with the top te
 3. After round 12 of 2026, what share of Haas's starts ended in a mechanical retirement, compared with the top three constructors? Mechanical means a failure of the car (gearbox, brakes, hydraulics, engine and so on); incident retirements (accidents, collisions, damage) are shown separately and don't count against reliability.
 4. About how many points did Haas's mechanical retirements cost, and how does that compare with the top three, per start?
 
+Brief question 3: how much less time do the top teams lose in the pit lane than we do?
+
+5. After round 12 of 2026, comparing teams within the same race, how many seconds longer is Haas's typical pit stop (the median pit-lane time) than the top three's?
+6. Counting only races where the car was classified, how many seconds in total per race does Haas lose in the pit lane compared with the top three?
+
 ## Metric definitions
 
 ## Data sources
