@@ -119,3 +119,12 @@ Values are for 2026 results through round 12, computed unrounded and compared to
 - **AC-20** (question 8): Given screen 4 is showing, when Elena reads it, then it states that seven climbs show patterns rather than a formula and that 2026 brought a major rules reset.
 
 ## Out of scope
+
+1. A teammate comparison. Splitting each gap into car and driver doesn't change where the car budget goes.
+2. Comparing Haas with the midfield average (positions 5 to 8) or with any team other than the top three. Useful context, but it doesn't change the decision; a candidate for Make it yours.
+3. The cost of each fix. The database has no budget or spending data, so the dashboard ranks where Haas loses points and leaves the cost of closing each gap to Elena.
+4. Forecasting the rest of 2026 or projecting final standings. Every figure is after the latest round with results.
+5. Lap-by-lap race pace, tyre strategy, and where a car was running when it retired. The database has no lap times, which is why race pace is a remainder and points lost is an estimate.
+6. Separating pit crew time from driving through the pit lane. The data records pit-lane time only.
+7. Sprint races as a source of measures. Sprint points appear only in the standings tie-out.
+8. Climbs before 2006, or outside "5th to 8th, then 1st to 3rd within two seasons", such as Brawn in 2009, which came from 9th.
