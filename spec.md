@@ -28,6 +28,14 @@ Brief question 4: when teams have climbed from the midfield to the front in the 
 
 ## Metric definitions
 
+Shared definitions, used by every metric below:
+
+- Season so far: 2026 races that have rows in `race_result` (rounds 1 to 12, last result 23 August 2026).
+- Top three: the constructors in positions 1 to 3 of `race_constructor_standing` after the latest 2026 race with results (Mercedes, Ferrari, McLaren after round 12). Haas is `constructor_id = 'haas'`.
+- Start: a `race_result` row whose `position_text` is not DNQ, DNPQ, DNS, DNP or EX.
+- Classified: a start with `position_number` not null.
+- Top-three figure: pooled across all six top-three cars, so each start counts once, not an average of the three team averages.
+
 ## Data sources
 
 ## Screens and interactions
