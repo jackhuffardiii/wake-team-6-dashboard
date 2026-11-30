@@ -10,7 +10,7 @@ Four questions:
 
 2. **Do the top teams lose much to breakdowns, or have they made reliability a non-issue?** If they almost always see the flag and the midfield doesn't, that's points we're leaving on the table.
 
-3. **How much of the front-runners' advantage is won in the pit lane?** A faster pit crew is far cheaper than a faster car, and the board will want to know if it's worth doing first.
+3. **Do the top teams lose less time in the pit lane than the midfield?** A faster pit crew is far cheaper than a faster car, and the board will want to know if it's worth doing first. I don't want a team that keeps breaking down to look efficient just because it stopped less.
 
 4. **When teams have climbed from the midfield to the front in the last twenty seasons, what improved first?** I want to follow a path that has worked, not guess at one.
 
