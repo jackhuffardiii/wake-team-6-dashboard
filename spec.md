@@ -77,6 +77,13 @@ All tables are in the `public` schema of the `gridline` database, through `dashb
 
 ## Screens and interactions
 
+Four screens, one per brief question, in the order Elena asked them.
+
+1. Where the points go (framed questions 1 and 2). Haas against the top three on average qualifying position, Q1 gap to fastest, average finishing position, average places gained and finishing rate. Below that, one bar splits the points-per-start gap into one-lap speed, race pace and everything else, and finishing, with the standings totals beside it for the tie-out.
+2. Reliability (framed questions 3 and 4). Mechanical and incident rates for Haas against the top three, each with its count, and the estimated points lost to mechanical failures per entry, labelled an estimate.
+3. Pit lane (framed questions 5 and 6). The per-stop gap race by race and its season mean, the per-race total gap, and stops per classified car, with a note that pit-lane time includes driving through the lane.
+4. How teams climbed (framed questions 7 and 8). The seven climbs since 2006, and for each one the change in rank on the five measures, with the one that changed most marked and a note that 2026 brought a major rules reset.
+
 ## Acceptance criteria
 
 ## Out of scope
