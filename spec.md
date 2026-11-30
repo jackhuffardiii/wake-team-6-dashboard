@@ -2,19 +2,19 @@
 
 ## Stakeholder and decision
 
-The primary reader is Elena Varga, Deputy Team Principal of the Haas F1 Team (a fictional person; the team, season and figures are real). Elena will use the dashboard to build a recommendation to Team Principal Ayao Komatsu on where Haas's 2027 car development budget goes: one-lap speed, race pace, reliability, or the pit crew. The board sets that budget on Thursday 3 September 2026 and is the second reader. It will check every figure against the official championship standings, and if one figure fails to tie out, it throws out the whole plan. Questions 1 to 3 compare Haas with the top teams; question 4 looks at any team that climbed from the midfield to the front in the last twenty seasons.
+The primary reader is Elena Varga, Deputy Team Principal of the Haas F1 Team (a fictional person; the team, season and figures are real). Elena will use the dashboard to build a recommendation to Team Principal Ayao Komatsu on where Haas's 2027 car development budget goes: one-lap speed, race pace, reliability, or the pit crew. The board sets that budget on Thursday 3 September 2026 and is the second reader. It will check every figure against the official championship standings, and if one figure fails to tie out, it throws out the whole plan. Brief questions 1 to 3 compare Haas with the top teams; brief question 4 looks at any team that climbed from the midfield to the front in the last twenty seasons.
 
 ## Framed questions
 
 Brief question 1: how many points does each gap cost us this season?
 
-1. After round 12 of 2026, how far is Haas behind the top three constructors (positions 1 to 3 in the constructor standings) on one-lap speed, race pace, and finishing? One-lap speed is average qualifying position and the gap to the fastest qualifying lap in each session, as a percentage. Race pace is average finishing position in races where the car was classified, along with average places gained or lost from the grid. Finishing is the share of starts that end classified.
+1. After round 12 of 2026, how far is Haas behind the top three constructors (positions 1 to 3 in the constructor standings) on one-lap speed, race pace, and finishing? One-lap speed is average qualifying position and the gap to the fastest Q1 lap in each race, as a percentage. Race pace is average finishing position in races where the car was classified, along with average places gained or lost from the grid. Finishing is the share of starts that end classified.
 2. Converted to championship points per race, which of those three gaps costs Haas the most?
 
 Brief question 2: how many points do breakdowns cost us compared with the top teams?
 
-3. After round 12 of 2026, what share of Haas's starts ended in a mechanical retirement, compared with the top three constructors? Mechanical means a failure of the car (gearbox, brakes, hydraulics, engine and so on); incident retirements (accidents, collisions, damage) are shown separately and don't count against reliability.
-4. About how many points did Haas's mechanical retirements cost, and how does that compare with the top three, per start?
+3. After round 12 of 2026, what share of Haas's race entries ended in a mechanical failure, compared with the top three constructors? Mechanical means a failure of the car (gearbox, brakes, hydraulics, engine and so on); incident retirements (accidents, collisions, damage) are shown separately and don't count against reliability.
+4. About how many points did Haas's mechanical retirements cost, and how does that compare with the top three, per entry?
 
 Brief question 3: how much less time do the top teams lose in the pit lane than we do?
 
