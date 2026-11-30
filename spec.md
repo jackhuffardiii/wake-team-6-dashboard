@@ -2,10 +2,7 @@
 
 ## Stakeholder and decision
 
-- **Primary reader:** Elena Varga, Deputy Team Principal, Haas F1 Team (fictional, from the brief). Uses the dashboard to build her recommendation to Team Principal Ayao Komatsu.
-- **Secondary reader:** the Haas board. Checks every figure against the official championship standings and rejects the plan if any figure fails to tie out.
-- **Decision:** where Haas's 2027 car development budget goes: one-lap speed, race pace, reliability, or the pit crew. Elena recommends to Ayao Komatsu; the board sets the budget on Thursday 3 September 2026.
-- **Comparison:** Haas against the top teams. Questions 1–3 ask what the gaps cost "us"; question 4 looks at any team that climbed from the midfield to the front.
+The primary reader is Elena Varga, Deputy Team Principal of the Haas F1 Team (a fictional person; the team, season and figures are real). Elena will use the dashboard to build a recommendation to Team Principal Ayao Komatsu on where Haas's 2027 car development budget goes: one-lap speed, race pace, reliability, or the pit crew. The board sets that budget on Thursday 3 September 2026 and is the second reader. It will check every figure against the official championship standings, and if one figure fails to tie out, it throws out the whole plan. Questions 1 to 3 compare Haas with the top teams; question 4 looks at any team that climbed from the midfield to the front in the last twenty seasons.
 
 ## Framed questions
 
