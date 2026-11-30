@@ -11,6 +11,11 @@ Brief question 1: how many points does each gap cost us this season?
 1. After round 12 of 2026, how far is Haas behind the top three constructors (positions 1 to 3 in the constructor standings) on one-lap speed, race pace, and finishing? One-lap speed is average qualifying position and the gap to the fastest qualifying lap in each session, as a percentage. Race pace is average finishing position in races where the car was classified, along with average places gained or lost from the grid. Finishing is the share of starts that end classified.
 2. Converted to championship points per race, which of those three gaps costs Haas the most?
 
+Brief question 2: how many points do breakdowns cost us compared with the top teams?
+
+3. After round 12 of 2026, what share of Haas's starts ended in a mechanical retirement, compared with the top three constructors? Mechanical means a failure of the car (gearbox, brakes, hydraulics, engine and so on); incident retirements (accidents, collisions, damage) are shown separately and don't count against reliability.
+4. About how many points did Haas's mechanical retirements cost, and how does that compare with the top three, per start?
+
 ## Metric definitions
 
 ## Data sources
