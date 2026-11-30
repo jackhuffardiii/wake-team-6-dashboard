@@ -38,6 +38,7 @@ One row per person. The same role may appear on more than one row.
 | Name | GitHub username | Role |
 |---|---|---|
 | Jack Huffard | jackhuffardiii | The Captain/Delivery Lead |
+| Mariana Pestana | MarianaPestana | Design Lead |
 
 ## Side quests
 
