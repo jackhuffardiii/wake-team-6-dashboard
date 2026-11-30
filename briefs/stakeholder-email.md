@@ -2,7 +2,7 @@
 
 Hi team,
 
-The board meets on Thursday 3 September to set Haas's development priorities and budget for 2027. We closed the first half of 2026 in the midfield again. I have to walk in with a plan for where next year's money goes on the car, and I want it based on what the teams at the front actually do differently from us.
+On Thursday 3 September the board sets Haas's development priorities and budget for 2027. Before then I owe Ayao Komatsu my recommendation on where next year's money goes on the car. We closed the first half of 2026 in the midfield again, and I want the plan based on what the teams at the front actually do differently from us.
 
 Four questions:
 
@@ -18,4 +18,6 @@ The board will check every figure against the official standings. If the numbers
 
 Thanks,
 Elena Varga
-Team Principal, Haas F1 Team
+Deputy Team Principal, Haas F1 Team
+
+*Fictional scenario for a class project. Elena Varga is not a real person; the team, season and all figures are real.*
