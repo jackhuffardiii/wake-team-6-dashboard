@@ -60,6 +60,7 @@ Shared definitions, used by every metric below:
 | Season measures | 8 | the question 1 and 3 definitions (Q1 gap %, average finishing position, finishing rate, mechanical failure rate) over a full season; pit stops as the team's median stop minus the field's median stop in each race, averaged over the season | one row per constructor per season | seasons in each climb window | `qualifying_result.q1_millis`, `race_result`, `pit_stop.time_millis` |
 | Season rank on each measure | 8 | the team's rank among all teams that season on that measure, 1 = best | one row per constructor, season and measure | seasons in each climb window | season measures |
 | Change in rank | 8 | rank in the last midfield season minus rank in the first top-three season. The measure that changed most is the largest improvement among the four causes (Q1 gap, finishing rate, mechanical failure rate, pit stops); ties mark every tied measure. Average finishing position is shown as the result but left out of "changed most", because a team that climbs finishes higher almost by definition | one row per climb and measure | the seven climbs | season rank on each measure |
+| Improved first | 8 | for the three two-season climbs (Williams 2012 to 2014, McLaren 2018 to 2020, McLaren 2022 to 2024), the change in rank from the last midfield season to the middle year; the largest improvement among the four causes improved first, and if none improved, the screen says so | one row per two-season climb and measure | the three two-season climbs | season rank on each measure |
 
 ## Data sources
 
@@ -82,7 +83,7 @@ Four screens, one per brief question, in the order Elena asked them.
 1. Where the points go (framed questions 1 and 2). Haas against the top three on average qualifying position, Q1 gap to fastest, average finishing position, average places gained and finishing rate. Below that, one bar splits the points-per-start gap into one-lap speed, race pace and everything else, and finishing, with the standings totals beside it for the tie-out.
 2. Reliability (framed questions 3 and 4). Mechanical and incident rates for Haas against the top three, each with its count, and the estimated points lost to mechanical failures per entry, labelled an estimate.
 3. Pit lane (framed questions 5 and 6). The per-stop gap race by race and its season mean, the per-race total gap, and stops per classified car, with a note that pit-lane time includes driving through the lane.
-4. How teams climbed (framed questions 7 and 8). The seven climbs since 2006, and for each one the change in rank on the five measures, with the one that changed most marked and a note that 2026 brought a major rules reset.
+4. How teams climbed (framed questions 7 and 8). The seven climbs since 2006, and for each one the change in rank on the five measures, with the one that changed most marked and a note that 2026 brought a major rules reset. For the three two-season climbs, a middle-year column shows which cause improved first.
 
 Filters:
 
