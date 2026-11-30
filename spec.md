@@ -84,6 +84,15 @@ Four screens, one per brief question, in the order Elena asked them.
 3. Pit lane (framed questions 5 and 6). The per-stop gap race by race and its season mean, the per-race total gap, and stops per classified car, with a note that pit-lane time includes driving through the lane.
 4. How teams climbed (framed questions 7 and 8). The seven climbs since 2006, and for each one the change in rank on the five measures, with the one that changed most marked and a note that 2026 brought a major rules reset.
 
+Filters:
+
+| Screen | Filter | Default |
+|---|---|---|
+| 1. Where the points go | "Through round" slider, from 1 to the latest 2026 round with results; the top three and the standings totals are read after that round, so they match the official standings for it | the latest round (12) |
+| 2. Reliability | the same "Through round" slider | the latest round |
+| 3. Pit lane | the same "Through round" slider | the latest round |
+| 4. How teams climbed | climb dropdown: "All seven climbs" or one team and season | All seven climbs |
+
 ## Acceptance criteria
 
 ## Out of scope
