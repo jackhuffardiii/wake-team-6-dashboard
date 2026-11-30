@@ -21,6 +21,11 @@ Brief question 3: how much less time do the top teams lose in the pit lane than 
 5. After round 12 of 2026, comparing teams within the same race, how many seconds longer is Haas's typical pit stop (the median pit-lane time) than the top three's?
 6. Counting only races where the car was classified, how many seconds in total per race does Haas lose in the pit lane compared with the top three?
 
+Brief question 4: when teams have climbed from the midfield to the front in the last twenty seasons, what improved first, and by how much?
+
+7. Between 2006 and 2025, which constructors finished 5th to 8th in the constructor standings and then 1st to 3rd within the next two seasons? Each climb counts once, from the last midfield season before the team reached the top three.
+8. For each of those climbs, from the last midfield season to the first top-three season, how much did each measure change (one-lap speed, race pace, finishing, mechanical retirements, pit-stop time), and which changed most? Four of the seven climbs happened in one season, so the season data can't say which measure improved first; for the two-season climbs, the middle year shows the order.
+
 ## Metric definitions
 
 ## Data sources
