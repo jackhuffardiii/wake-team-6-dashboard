@@ -6,6 +6,11 @@ The primary reader is Elena Varga, Deputy Team Principal of the Haas F1 Team (a 
 
 ## Framed questions
 
+Brief question 1: how many points does each gap cost us this season?
+
+1. After round 12 of 2026, how far is Haas behind the top three constructors (positions 1 to 3 in the constructor standings) on one-lap speed, race pace, and finishing? One-lap speed is average qualifying position and the gap to the fastest qualifying lap in each session, as a percentage. Race pace is average finishing position in races where the car was classified, along with average places gained or lost from the grid. Finishing is the share of starts that end classified.
+2. Converted to championship points per race, which of those three gaps costs Haas the most?
+
 ## Metric definitions
 
 ## Data sources
