@@ -9,7 +9,8 @@ In Make it yours the look is the team's to change: change it here and in
 design.md in the same commit.
 
 Number kinds: "money" ($1,234, or $5.65 under $10), "count" (1,234),
-"percent" (12.3%, from a fraction such as 0.123).
+"percent" (12.3%, from a fraction such as 0.123), "points" (1.41, points
+per start or per entry), "seconds" (1.50 s).
 """
 
 import pandas as pd
@@ -27,8 +28,12 @@ TEXT = "#1F2933"
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
 # under $10 keeps its cents: a $5.65 average order must not read as $6.
-_D3 = {"money": "$,.0f", "count": ",.0f", "percent": ".1%", "cents": "$,.2f"}
-_PY = {"money": "${:,.0f}", "count": "{:,.0f}", "percent": "{:.1%}", "cents": "${:,.2f}"}
+# Points and seconds keep two decimals, as spec.md states and checks them.
+_D3 = {"money": "$,.0f", "count": ",.0f", "percent": ".1%", "cents": "$,.2f",
+       "points": ",.2f", "seconds": ",.2f"}
+_PY = {"money": "${:,.0f}", "count": "{:,.0f}", "percent": "{:.1%}", "cents": "${:,.2f}",
+       "points": "{:,.2f}", "seconds": "{:,.2f} s"}
+_SUFFIX = {"seconds": " s"}  # added after a d3 label on charts
 
 
 def _kind(kind: str, largest: float) -> str:
@@ -88,27 +93,55 @@ def ranked_bar(
     focus = highlight if highlight is not None else data.iloc[0][label]
     colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
     d3 = _D3[_kind(kind, data[value].abs().max())]
+    unit = _SUFFIX.get(kind, "")
     fig = px.bar(data, x=value, y=label, orientation="h")
     fig.update_traces(
         marker_color=colors,
-        texttemplate=f"%{{x:{d3}}}",
+        texttemplate=f"%{{x:{d3}}}{unit}",
         textposition="outside",
         cliponaxis=False,
-        hovertemplate=f"%{{y}}: %{{x:{d3}}}<extra></extra>",
+        hovertemplate=f"%{{y}}: %{{x:{d3}}}{unit}<extra></extra>",
     )
     fig.update_yaxes(categoryorder="total ascending", title=None)
     fig.update_xaxes(visible=False, rangemode="tozero")
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
 
+def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points") -> go.Figure:
+    """Parts of a gap, some of them negative: bars from a zero line.
+
+    Costs run right of zero, gains left, largest cost on top. The largest
+    cost gets the accent color; the other parts stay neutral. Each bar
+    carries its value, and a thin line marks zero.
+    """
+    data = df.sort_values(value, ascending=False)
+    focus = data.iloc[0][label]
+    colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
+    d3 = _D3[_kind(kind, data[value].abs().max())]
+    unit = _SUFFIX.get(kind, "")
+    fig = px.bar(data, x=value, y=label, orientation="h")
+    fig.update_traces(
+        marker_color=colors,
+        texttemplate=f"%{{x:{d3}}}{unit}",
+        textposition="outside",
+        cliponaxis=False,
+        hovertemplate=f"%{{y}}: %{{x:{d3}}}{unit}<extra></extra>",
+    )
+    fig.update_yaxes(categoryorder="array", categoryarray=list(data[label])[::-1], title=None)
+    fig.update_xaxes(visible=False)
+    fig.add_vline(x=0, line_color=TEXT, line_width=1)
+    return _house(fig, height=max(200, 34 * len(data) + 60))
+
+
 def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> go.Figure:
     """Change over time: one line in the accent color, the latest value labeled."""
     data = df.sort_values(date)
     d3 = _D3[_kind(kind, data[value].abs().max())]
+    unit = _SUFFIX.get(kind, "")
     fig = px.line(data, x=date, y=value)
     fig.update_traces(
         line={"color": ACCENT, "width": 3},
-        hovertemplate=f"%{{x}}: %{{y:{d3}}}<extra></extra>",
+        hovertemplate=f"%{{x}}: %{{y:{d3}}}{unit}<extra></extra>",
     )
     last = data.iloc[-1]
     fig.add_annotation(

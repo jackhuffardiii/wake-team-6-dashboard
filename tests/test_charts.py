@@ -19,6 +19,20 @@ def test_numbers_are_written_the_house_way():
     assert charts.fmt(5.65, "money") == "$5.65"  # small amounts keep their cents
     assert charts.fmt(1234, "count") == "1,234"
     assert charts.fmt(0.1234, "percent") == "12.3%"
+    assert charts.fmt(1.4076, "points") == "1.41"  # two decimals, as spec.md states them
+    assert charts.fmt(1.4996, "seconds") == "1.50 s"
+
+
+def test_split_bar_draws_costs_and_gains_from_zero():
+    parts = pd.DataFrame(
+        {"part": ["Finishing", "Race pace", "Starting position"], "cost": [0.09, -0.32, 1.41]}
+    )
+    fig = charts.split_bar(parts, "part", "cost")
+    bar = fig.data[0]
+    assert list(bar.y) == ["Starting position", "Finishing", "Race pace"]  # largest cost first
+    assert list(bar.marker.color) == [charts.ACCENT, charts.NEUTRAL, charts.NEUTRAL]
+    assert list(fig.layout.yaxis.categoryarray) == ["Race pace", "Finishing", "Starting position"]
+    assert min(bar.x) < 0  # a gain stays negative, left of the zero line
 
 
 def test_ranked_bar_puts_the_largest_on_top_in_the_accent():
