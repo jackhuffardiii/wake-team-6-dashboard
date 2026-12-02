@@ -202,6 +202,9 @@ the chart with the team before building it, and add a row here.
 
 - Money in whole dollars ($1,234), with cents under $10 ($5.65); counts
   with separators (1,234); percentages to one decimal (12.3%).
+- Points per start or per entry, and seconds, to two decimals (1.41,
+  1.50 s): `spec.md` states every figure to two decimals and the board ties
+  them out at that precision.
 - Bars start at zero.
 
 ### Color
