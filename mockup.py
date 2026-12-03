@@ -132,8 +132,15 @@ def screen_pit():
         "Per race, Haas's median pit-lane time minus the close rivals' median, in seconds. 2026, rounds 1 to 12.",
     )
     gaps = pd.DataFrame({"Round": range(1, 13),
-                         "gap": [1.2, 2.1, 0.8, 1.6, 1.9, 1.1, 2.4, 0.9, 1.7, 1.3, 1.5, 1.5]})
+                         "gap": [-0.12, 2.71, 0.62, 0.21, 4.45, 3.26, 0.33, 0.38, 1.57, 3.61, 0.71, 0.27]})
     charts.show(charts.trend_line(gaps, "Round", "gap", kind="seconds"))
+    st.markdown("**Per-stop gap per race: Haas's median minus each group's median (s)**")
+    st.dataframe(pd.DataFrame({
+        "Round": list(range(1, 13)) + ["Season mean"],
+        "vs close rivals": gaps["gap"].tolist() + [1.50],
+        "vs midfield": [-1.94, 2.71, 0.49, 0.56, 5.12, 3.18, 0.28, 0.38, 1.16, 2.96, 0.36, 0.29, 1.30],
+        "vs top four": [0.74, 2.61, 1.55, 1.19, 4.52, 3.43, 1.01, 0.62, 1.79, 4.48, 0.55, 0.06, 1.88],
+    }).astype({"Round": str}), hide_index=True)
     st.caption("Pit-lane time includes driving through the lane, not only the stop itself.")
 
     charts.headline(
