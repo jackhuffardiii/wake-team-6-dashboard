@@ -449,6 +449,53 @@ def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
 # Screen 2: reliability (Issue #19)
 # ---------------------------------------------------------------------------
 
+# An incident is a crash; any other reason for not being classified is
+# mechanical. A DNS (did not start) with a reason counts as a failure too.
+_INCIDENT_REASONS = "('Accident','Collision','Collision damage','Car damaged')"
+_NOT_AN_ENTRY = "('DNQ','DNPQ','DNP','EX')"
+
+RELIABILITY_RATES_SELECT = """
+        COUNT(*) AS entries,
+        COUNT(*) FILTER (WHERE mechanical) AS mechanical_failures,
+        COUNT(*) FILTER (WHERE mechanical)::float8 / COUNT(*) AS mechanical_failure_rate,
+        COUNT(*) FILTER (WHERE incident) AS incidents,
+        COUNT(*) FILTER (WHERE incident)::float8 / COUNT(*) AS incident_rate"""
+
+POINTS_LOST_SELECT = """
+        COUNT(*) AS entries,
+        COUNT(*) FILTER (WHERE mechanical) AS mechanical_failures,
+        COALESCE(SUM(expected) FILTER (WHERE mechanical), 0)::float8 AS points_lost,
+        COALESCE(SUM(expected) FILTER (WHERE mechanical), 0)::float8 / COUNT(*)
+            AS points_lost_per_entry"""
+
+
+def _reliability_by_group(engine: sqlalchemy.Engine, select: str) -> pd.DataFrame:
+    """Aggregate every 2026 entry (a start or a DNS) by group.
+
+    `select` is a trusted SQL fragment of aggregates over `entry`, which has
+    `mechanical` and `incident` flags and `expected` (the grid-slot curve's
+    points for the entry's grid slot, 0 when it has no grid slot).
+    """
+    return read_sql(engine, f"""
+        WITH {GAP_CTES},
+        entry AS (
+            SELECT m."group",
+                   rr."position_number" IS NULL AND rr."reason_retired" IS NOT NULL
+                       AND rr."reason_retired" IN {_INCIDENT_REASONS} AS incident,
+                   rr."position_number" IS NULL AND rr."reason_retired" IS NOT NULL
+                       AND rr."reason_retired" NOT IN {_INCIDENT_REASONS} AS mechanical,
+                   COALESCE(c.expected_points, 0) AS expected
+            FROM members m
+            JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
+            JOIN "race" r ON r."id" = rr."race_id"
+            LEFT JOIN curve c ON c.grid = rr."grid_position_number"
+            WHERE r."year" = 2026 AND rr."position_text" NOT IN {_NOT_AN_ENTRY}
+        )
+        SELECT "group", {select}
+        FROM entry GROUP BY "group" ORDER BY {_group_order()}
+    """, {"first_year": 2026})
+
+
 def reliability_rates(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """Mechanical failure rate and incident rate per comparison group, 2026 so far.
 
@@ -460,7 +507,7 @@ def reliability_rates(engine: sqlalchemy.Engine) -> pd.DataFrame:
     `reason_retired` is Accident, Collision, Collision damage or Car damaged)
     and `incident_rate`. Rates are unrounded fractions of entries.
     """
-    raise NotImplementedError("Issue #19")
+    return _reliability_by_group(engine, RELIABILITY_RATES_SELECT)
 
 
 def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -473,4 +520,4 @@ def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
     (`points_lost` divided by `entries`, unrounded). The grid-slot curve is
     the one in `expected_points_by_grid` built from 2026 alone.
     """
-    raise NotImplementedError("Issue #19")
+    return _reliability_by_group(engine, POINTS_LOST_SELECT)
