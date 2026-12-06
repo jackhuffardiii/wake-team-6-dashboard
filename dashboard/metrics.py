@@ -291,3 +291,70 @@ def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.Da
     split["race_pace_cost"] = (
         split["gap"] - split["starting_position_cost"] - split["finishing_cost"])
     return split
+
+
+# ---------------------------------------------------------------------------
+# Screen 1, one-lap speed, race pace and finishing by group (Issue #17).
+# Each function returns one row per group, in the order `haas`,
+# `close_rivals`, `midfield`, `top_four`, for the 2026 rounds with results.
+# Group figures are pooled across the group's cars, never an average of team
+# averages. The bodies arrive with /dashkit:build-next.
+# ---------------------------------------------------------------------------
+
+def average_qualifying_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Average qualifying position for each comparison group, 2026 so far.
+
+    Columns: `group`, `cars` (qualifying rows counted) and `average_position`
+    (mean of `qualifying_result.position_number`, unrounded), pooled across
+    the group's cars.
+    """
+    raise NotImplementedError("Issue #17")
+
+
+def q1_gap_to_fastest(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Q1 gap to the fastest car, in seconds, for each comparison group.
+
+    Per race, each car's `q1_millis` minus the fastest `q1_millis` of any car
+    in that race, divided by 1,000; then the mean across the group's cars
+    with a Q1 time. Columns: `group`, `cars` and `gap_seconds` (unrounded).
+    """
+    raise NotImplementedError("Issue #17")
+
+
+def average_finishing_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Average finishing position in classified starts, for each group.
+
+    Columns: `group`, `starts` (classified starts counted) and
+    `average_position` (mean of `race_result.position_number`, unrounded).
+    """
+    raise NotImplementedError("Issue #17")
+
+
+def average_places_gained(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Average places gained from the grid in classified starts, for each group.
+
+    Columns: `group`, `starts` (classified starts counted) and
+    `average_places_gained` (mean of `race_result.positions_gained`,
+    unrounded).
+    """
+    raise NotImplementedError("Issue #17")
+
+
+def finishing_rate(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Finishing rate for each group: classified starts over starts.
+
+    Columns: `group`, `starts`, `classified` and `finishing_rate` (a share
+    between 0 and 1, unrounded).
+    """
+    raise NotImplementedError("Issue #17")
+
+
+def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Fastest race lap gap to the quickest car, in seconds, for each group.
+
+    Per race, each car's fastest race lap (`fastest_lap.time_millis`) minus
+    the fastest lap anyone set in that race, divided by 1,000; then the mean
+    across the group's cars with a recorded lap. One lap per driver per race.
+    Columns: `group`, `laps` (laps counted) and `gap_seconds` (unrounded).
+    """
+    raise NotImplementedError("Issue #17")
