@@ -643,7 +643,9 @@ def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
         ),
         stops AS (
             SELECT "race_id", "driver_id", COUNT(*) AS n
-            FROM "pit_stop" GROUP BY "race_id", "driver_id"
+            FROM "pit_stop"
+            WHERE "race_id" IN (SELECT "id" FROM season_races)
+            GROUP BY "race_id", "driver_id"
         )
         SELECT c."group",
                COALESCE(SUM(s.n), 0)::int AS stops,
