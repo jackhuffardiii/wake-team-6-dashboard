@@ -49,6 +49,20 @@ STARTERS = """starters AS (
         )"""
 
 
+# Each 2026 starter's comparison group (needs STARTERS in the same WITH).
+COMPARISON_GROUPS = f"""cg AS (
+            SELECT st."constructor_id", s."position_number",
+                   CASE WHEN st."constructor_id" = 'haas' THEN 'haas'
+                        WHEN s."position_number" <= 4 THEN 'top_four'
+                        WHEN s."position_number" BETWEEN 5 AND 8 THEN 'close_rivals'
+                        ELSE 'other_midfield' END AS "group"
+            FROM starters st
+            LEFT JOIN "race_constructor_standing" s
+                   ON s."constructor_id" = st."constructor_id"
+                  AND s."race_id" = {LATEST_RACE_ID}
+        )"""
+
+
 def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """Who is in each comparison group after the latest 2026 round with results.
 
@@ -63,17 +77,10 @@ def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
     into `other_midfield`; this does not happen after round 12.
     """
     return read_sql(engine, f"""
-        WITH {STARTERS}
-        SELECT st."constructor_id", s."position_number",
-               CASE WHEN st."constructor_id" = 'haas' THEN 'haas'
-                    WHEN s."position_number" <= 4 THEN 'top_four'
-                    WHEN s."position_number" BETWEEN 5 AND 8 THEN 'close_rivals'
-                    ELSE 'other_midfield' END AS "group"
-        FROM starters st
-        LEFT JOIN "race_constructor_standing" s
-               ON s."constructor_id" = st."constructor_id"
-              AND s."race_id" = {LATEST_RACE_ID}
-        ORDER BY s."position_number" NULLS LAST, st."constructor_id"
+        WITH {STARTERS}, {COMPARISON_GROUPS}
+        SELECT "constructor_id", "position_number", "group"
+        FROM cg
+        ORDER BY "position_number" NULLS LAST, "constructor_id"
     """)
 
 
@@ -141,6 +148,44 @@ def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """)
 
 
+# Shared building blocks for the points-per-start figures. The four sets Haas
+# is compared with (the midfield includes the close rivals), every 2026 start
+# tagged with its set, and the grid-slot curve from `:first_year` to 2026.
+_NOT_A_START = "('DNQ','DNPQ','DNS','DNP','EX')"
+
+GAP_CTES = f"""{STARTERS}, {COMPARISON_GROUPS},
+        members AS (
+            SELECT "constructor_id", "group" FROM cg
+            WHERE "group" IN ('haas', 'close_rivals', 'top_four')
+            UNION ALL
+            SELECT "constructor_id", 'midfield' FROM cg
+            WHERE "group" IN ('close_rivals', 'other_midfield')
+        ),
+        set_starts AS (
+            SELECT m."group", rr."grid_position_number" AS grid,
+                   COALESCE(rr."points", 0)::float8 AS pts,
+                   (rr."position_number" IS NOT NULL) AS classified
+            FROM members m
+            JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
+            JOIN "race" r ON r."id" = rr."race_id"
+            WHERE r."year" = 2026 AND rr."position_text" NOT IN {_NOT_A_START}
+        ),
+        curve AS (
+            SELECT rr."grid_position_number" AS grid, COUNT(*) AS starts,
+                   AVG(COALESCE(rr."points", 0))::float8 AS expected_points
+            FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
+            WHERE r."year" BETWEEN :first_year AND 2026
+              AND rr."grid_position_number" IS NOT NULL
+              AND rr."position_text" NOT IN {_NOT_A_START}
+            GROUP BY rr."grid_position_number"
+        )"""
+
+def _group_order(column: str = '"group"') -> str:
+    """SQL that sorts groups Haas, close rivals, midfield, top four."""
+    return (f"CASE {column} WHEN 'haas' THEN 1 WHEN 'close_rivals' THEN 2 "
+            f"WHEN 'midfield' THEN 3 ELSE 4 END")
+
+
 def points_per_start(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """Grand Prix points per start for each comparison group, 2026 so far.
 
@@ -149,7 +194,12 @@ def points_per_start(engine: sqlalchemy.Engine) -> pd.DataFrame:
     `points` (sum of `COALESCE(race_result.points, 0)`) and `points_per_start`
     (unrounded). Pooled across the group's cars, each start counted once.
     """
-    raise NotImplementedError("Issue #18")
+    return read_sql(engine, f"""
+        WITH {GAP_CTES}
+        SELECT "group", COUNT(*) AS starts, SUM(pts) AS points,
+               SUM(pts) / COUNT(*) AS points_per_start
+        FROM set_starts GROUP BY "group" ORDER BY {_group_order()}
+    """, {"first_year": 2026})
 
 
 def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
@@ -161,7 +211,11 @@ def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026) -
     built from `first_year` to 2026 (2026 alone, 2025, or 2022), over the
     season-so-far rounds of 2026 and every race of the earlier years.
     """
-    raise NotImplementedError("Issue #18")
+    return read_sql(engine, f"""
+        WITH {GAP_CTES}
+        SELECT grid AS grid_position, starts, expected_points
+        FROM curve ORDER BY grid
+    """, {"first_year": first_year})
 
 
 def starting_position_cost(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
@@ -173,7 +227,20 @@ def starting_position_cost(engine: sqlalchemy.Engine, first_year: int = 2026) ->
     over 2026 starts that have a grid position, with the curve from
     `first_year` (see `expected_points_by_grid`).
     """
-    raise NotImplementedError("Issue #18")
+    return read_sql(engine, f"""
+        WITH {GAP_CTES},
+        expected AS (
+            SELECT ss."group", AVG(c.expected_points) AS expected
+            FROM set_starts ss JOIN curve c ON c.grid = ss.grid
+            GROUP BY ss."group"
+        )
+        SELECT e."group", e.expected AS group_expected, h.expected AS haas_expected,
+               e.expected - h.expected AS cost
+        FROM expected e
+        CROSS JOIN (SELECT expected FROM expected WHERE "group" = 'haas') h
+        WHERE e."group" <> 'haas'
+        ORDER BY {_group_order('e."group"')}
+    """, {"first_year": first_year})
 
 
 def finishing_cost(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -185,7 +252,21 @@ def finishing_cost(engine: sqlalchemy.Engine) -> pd.DataFrame:
     (the group's rate minus Haas's, times Haas's points per classified start,
     unrounded). A negative cost means Haas finishes more often than the group.
     """
-    raise NotImplementedError("Issue #18")
+    return read_sql(engine, f"""
+        WITH {GAP_CTES},
+        rates AS (
+            SELECT "group", AVG(classified::int)::float8 AS rate,
+                   SUM(pts) / COUNT(*) FILTER (WHERE classified) AS points_per_classified
+            FROM set_starts GROUP BY "group"
+        )
+        SELECT g."group", g.rate AS finishing_rate, h.rate AS haas_finishing_rate,
+               h.points_per_classified AS haas_points_per_classified_start,
+               (g.rate - h.rate) * h.points_per_classified AS cost
+        FROM rates g
+        CROSS JOIN (SELECT rate, points_per_classified FROM rates WHERE "group" = 'haas') h
+        WHERE g."group" IN ('close_rivals', 'midfield')
+        ORDER BY {_group_order('g."group"')}
+    """, {"first_year": 2026})
 
 
 def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
@@ -199,4 +280,13 @@ def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.Da
     parts are null, because only the close rivals and the midfield are split.
     `first_year` picks the grid-slot curve, as in `starting_position_cost`.
     """
-    raise NotImplementedError("Issue #18")
+    pps = points_per_start(engine).set_index("group")["points_per_start"].astype(float)
+    split = pd.DataFrame({"group": ["close_rivals", "midfield", "top_four"]})
+    split["gap"] = split["group"].map(pps - pps["haas"])
+    start = starting_position_cost(engine, first_year).set_index("group")["cost"]
+    finish = finishing_cost(engine).set_index("group")["cost"]
+    split["starting_position_cost"] = split["group"].map(start).astype(float)
+    split["finishing_cost"] = split["group"].map(finish).astype(float)
+    split["race_pace_cost"] = (
+        split["gap"] - split["starting_position_cost"] - split["finishing_cost"])
+    return split
