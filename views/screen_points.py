@@ -86,7 +86,7 @@ def screen_points() -> None:
     takeaway = f"Starting position costs Haas {_two_places(cost)} points per start against its close rivals"
     takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
     takeaway += "; race pace is ahead." if close["race_pace_cost"] < 0 else "."
-    charts.headline(takeaway)
+    charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
     charts.kpi_row([
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
          "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals"},
@@ -135,17 +135,17 @@ def screen_points() -> None:
         + (f", behind {behind}." if behind else ".")
     )
 
-    with st.expander("Standings totals (tie-out)"):
-        table = d["tie_out"].assign(
-            Team=lambda t: t["constructor_id"].map(names),
-            Group=lambda t: t["constructor_id"].map(groups["group"]).map(GROUP_NAMES).fillna("Midfield"),
-        )
-        st.dataframe(pd.DataFrame({
-            "Team": table["Team"], "Group": table["Group"],
-            "Grand Prix points": table["grand_prix_points"].astype(int),
-            "Sprint points": table["sprint_points"].astype(int),
-            "Standings total": table["standings_points"].astype(int),
-        }), hide_index=True)
+    st.markdown("**Standings totals (tie-out)**")
+    table = d["tie_out"].assign(
+        Team=lambda t: t["constructor_id"].map(names),
+        Group=lambda t: t["constructor_id"].map(groups["group"]).map(GROUP_NAMES).fillna("Midfield"),
+    )
+    st.dataframe(pd.DataFrame({
+        "Team": table["Team"], "Group": table["Group"],
+        "Grand Prix points": table["grand_prix_points"].astype(int),
+        "Sprint points": table["sprint_points"].astype(int),
+        "Standings total": table["standings_points"].astype(int),
+    }), hide_index=True)
 
     # One-lap speed and race pace
     charts.headline(
@@ -160,11 +160,9 @@ def screen_points() -> None:
         charts.show(charts.ranked_bar(q1_df, "group", "gap", kind="seconds", highlight="Haas"))
     with right:
         st.markdown("**Fastest race lap gap**")
-        lap_df = pd.DataFrame({
-            "group": [f"{GROUP_NAMES[g]} ({n} laps)" for g, n in zip(lap.index, lap["laps"])],
-            "gap": lap["gap_seconds"].values})
-        charts.show(charts.ranked_bar(lap_df, "group", "gap", kind="seconds",
-                                      highlight=lap_df["group"].iloc[0]))
+        labels = {g: f"{GROUP_NAMES[g]} ({n} laps)" for g, n in zip(lap.index, lap["laps"])}
+        lap_df = pd.DataFrame({"group": list(labels.values()), "gap": lap["gap_seconds"].values})
+        charts.show(charts.ranked_bar(lap_df, "group", "gap", kind="seconds", highlight=labels["haas"]))
     st.caption("The race lap gap uses one lap per driver per race, so tyres and traffic add noise.")
 
     rate = d["finish_rate"].set_index("group")
