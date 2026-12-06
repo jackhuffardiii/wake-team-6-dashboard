@@ -443,3 +443,34 @@ def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
     Columns: `group`, `laps` (laps counted) and `gap_seconds` (unrounded).
     """
     return _gap_by_group(engine, "fastest_lap", "time_millis", "laps")
+
+
+# ---------------------------------------------------------------------------
+# Screen 2: reliability (Issue #19)
+# ---------------------------------------------------------------------------
+
+def reliability_rates(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Mechanical failure rate and incident rate per comparison group, 2026 so far.
+
+    One row per group: `haas`, `close_rivals`, `midfield` (the close rivals
+    plus the rest of the midfield) and `top_four`. Columns: `group`, `entries`
+    (starts plus DNS rows), `mechanical_failures` (entries not classified whose
+    `reason_retired` is not null and not an incident reason),
+    `mechanical_failure_rate`, `incidents` (entries not classified whose
+    `reason_retired` is Accident, Collision, Collision damage or Car damaged)
+    and `incident_rate`. Rates are unrounded fractions of entries.
+    """
+    raise NotImplementedError("Issue #19")
+
+
+def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Estimated Grand Prix points lost to mechanical failures, per entry.
+
+    One row per group, same groups and order as `reliability_rates`. Columns:
+    `group`, `entries`, `mechanical_failures`, `points_lost` (the sum, over
+    each mechanical failure, of the 2026 expected points from its grid slot;
+    a failure with no grid position counts as 0) and `points_lost_per_entry`
+    (`points_lost` divided by `entries`, unrounded). The grid-slot curve is
+    the one in `expected_points_by_grid` built from 2026 alone.
+    """
+    raise NotImplementedError("Issue #19")
