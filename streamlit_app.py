@@ -1,10 +1,8 @@
-"""The dashboard's screens. Run it with:  streamlit run streamlit_app.py
+"""The dashboard's four screens. Run it with:  streamlit run streamlit_app.py
 
-This page is the template's starting point. It proves the app reads your
-team's database, and it is what the roadmap's hello-world deploy puts
-online. Replace it with the screens your spec describes and design.md draws;
-keep every query in dashboard/metrics.py and draw every chart with
-dashboard/charts.py.
+The page menu lists the screens in the order design.md draws them. Every
+query lives in dashboard/metrics.py and every chart is drawn by
+dashboard/charts.py; each screen is a function in views/.
 
 Rule for a public app on a shared login: no box where a viewer can type SQL.
 Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
@@ -12,20 +10,14 @@ Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
 
 import streamlit as st
 
-from dashboard import db, metrics
+from views import placeholders, screen_points
 
-st.set_page_config(page_title="Dashboard", layout="wide")
+st.set_page_config(page_title="Haas 2027 budget", layout="wide")
 
-
-# Cached for ten minutes: every viewer shares one answer instead of each
-# sending the same query to the server.
-@st.cache_data(ttl=600)
-def load_about():
-    return metrics.about(db.get_engine())
-
-
-st.title("Dashboard")
-
-about = load_about()
-st.success(f"Connected to **{about.loc[0, 'display_name']}**: {about.loc[0, 'description']}")
-st.info("Your database is connected. Build the screens spec.md describes and design.md draws.")
+pages = [
+    st.Page(screen_points.screen_points, title="1. Where the points go", url_path="points", default=True),
+    st.Page(placeholders.screen_reliability, title="2. Reliability", url_path="reliability"),
+    st.Page(placeholders.screen_pit_lane, title="3. Pit lane", url_path="pit-lane"),
+    st.Page(placeholders.screen_climbed, title="4. How teams climbed", url_path="climbed"),
+]
+st.navigation(pages).run()

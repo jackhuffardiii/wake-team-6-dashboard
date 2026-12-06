@@ -35,6 +35,50 @@ def test_split_bar_draws_costs_and_gains_from_zero():
     assert min(bar.x) < 0  # a gain stays negative, left of the zero line
 
 
+def test_split_bar_value_labels_leave_room_and_do_not_overlap_category_labels():
+    """Issue #23 design note: "Race pace and everything else" must not run into its value.
+
+    A gain's value is written outside the bar, to the left of it, where the
+    category names sit. The axis has to stretch past the bars so both ends have
+    room for a label, and the category names must claim their own margin.
+    """
+    parts = pd.DataFrame(
+        {"part": ["Starting position", "Race pace and everything else", "Finishing"],
+         "cost": [1.41, -0.32, 0.09]}
+    )
+    fig = charts.split_bar(parts, "part", "cost")
+    xs = list(fig.data[0].x)
+    span = max(xs) - min(xs)
+    assert fig.layout.xaxis.range is not None, "the value axis needs a range wider than the bars"
+    low, high = fig.layout.xaxis.range
+    assert low <= min(xs) - 0.2 * span  # room left of the gain for its label
+    assert high >= max(xs) + 0.2 * span  # room right of the cost for its label
+    assert fig.layout.yaxis.automargin is True  # category names get their own margin
+
+
+def test_split_bar_has_room_for_a_value_label_on_each_side_of_zero():
+    """A negative value (-0.32) sits left of its bar, a positive one right of its bar.
+
+    Each side of zero gets as much room as the bars themselves reach, so a
+    label never runs into a category name on the left or off the chart on the
+    right, whichever way the parts fall.
+    """
+    cases = {
+        "gains and costs": [1.41, -0.32, 0.09],
+        "only costs": [1.41, 0.51, 0.09],
+        "only gains": [-0.32, -0.20, -0.05],
+    }
+    for name, costs in cases.items():
+        parts = pd.DataFrame({"part": ["Starting position", "Race pace and everything else", "Finishing"],
+                              "cost": costs})
+        fig = charts.split_bar(parts, "part", "cost")
+        low, high = fig.layout.xaxis.range
+        span = max(0, *costs) - min(0, *costs)
+        assert low <= min(0, *costs) - 0.5 * span, f"{name}: no room left of the bars"
+        assert high >= max(0, *costs) + 0.5 * span, f"{name}: no room right of the bars"
+        assert fig.layout.yaxis.automargin is True
+
+
 def test_ranked_bar_puts_the_largest_on_top_in_the_accent():
     fig = charts.ranked_bar(REGIONS, "region", "sales")
     bar = fig.data[0]

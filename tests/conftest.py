@@ -30,3 +30,17 @@ def scalar(engine, sql: str, params: dict | None = None):
     """The single value an independent SQL query returns."""
     with engine.connect() as conn:
         return conn.execute(text(sql), params or {}).scalar_one()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_streamlit_secrets():
+    """Forget secrets Streamlit read earlier in this run.
+
+    A test that runs the app from a temporary folder (with a placeholder
+    password) leaves its secrets in Streamlit's memory, and the next app run
+    would use them instead of .streamlit/secrets.toml.
+    """
+    import streamlit as st
+
+    st.secrets._reset()
+    yield
