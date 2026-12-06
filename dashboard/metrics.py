@@ -298,8 +298,63 @@ def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.Da
 # Each function returns one row per group, in the order `haas`,
 # `close_rivals`, `midfield`, `top_four`, for the 2026 rounds with results.
 # Group figures are pooled across the group's cars, never an average of team
-# averages. The bodies arrive with /dashkit:build-next.
+# averages.
 # ---------------------------------------------------------------------------
+
+# Which constructors sit in each group (the midfield holds the close rivals
+# too), and the 2026 rounds that have results ("season so far").
+GROUP_MEMBERS_CTES = f"""{STARTERS}, {COMPARISON_GROUPS},
+        members AS (
+            SELECT "constructor_id", "group" FROM cg
+            WHERE "group" IN ('haas', 'close_rivals', 'top_four')
+            UNION ALL
+            SELECT "constructor_id", 'midfield' FROM cg
+            WHERE "group" IN ('close_rivals', 'other_midfield')
+        ),
+        season_races AS (
+            SELECT r."id" FROM "race" r
+            WHERE r."year" = 2026
+              AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
+        )"""
+
+
+def _gap_by_group(engine: sqlalchemy.Engine, table: str, column: str, count_name: str) -> pd.DataFrame:
+    """Mean seconds behind the fastest car of the same race, per group.
+
+    `table` is a trusted session view (never viewer input). The fastest time is
+    taken over every car in the race, then each group's cars are averaged.
+    """
+    return read_sql(engine, f"""
+        WITH {GROUP_MEMBERS_CTES},
+        times AS (
+            SELECT t."race_id", t."constructor_id", t."{column}"::float8 AS ms,
+                   MIN(t."{column}") OVER (PARTITION BY t."race_id")::float8 AS best_ms
+            FROM "{table}" t
+            WHERE t."race_id" IN (SELECT "id" FROM season_races)
+              AND t."{column}" IS NOT NULL
+        )
+        SELECT m."group", COUNT(*) AS {count_name},
+               AVG((x.ms - x.best_ms) / 1000) AS gap_seconds
+        FROM times x JOIN members m ON m."constructor_id" = x."constructor_id"
+        GROUP BY m."group" ORDER BY {_group_order('m."group"')}
+    """)
+
+
+def _starts_by_group(engine: sqlalchemy.Engine, select: str) -> pd.DataFrame:
+    """Aggregate every 2026 start (not DNQ, DNPQ, DNS, DNP or EX) by group.
+
+    `select` is a trusted SQL fragment of aggregates over `rr`, the start row.
+    """
+    return read_sql(engine, f"""
+        WITH {GROUP_MEMBERS_CTES}
+        SELECT m."group", {select}
+        FROM members m
+        JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
+        WHERE rr."race_id" IN (SELECT "id" FROM season_races)
+          AND rr."position_text" NOT IN {_NOT_A_START}
+        GROUP BY m."group" ORDER BY {_group_order('m."group"')}
+    """)
+
 
 def average_qualifying_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """Average qualifying position for each comparison group, 2026 so far.
@@ -308,7 +363,16 @@ def average_qualifying_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
     (mean of `qualifying_result.position_number`, unrounded), pooled across
     the group's cars.
     """
-    raise NotImplementedError("Issue #17")
+    return read_sql(engine, f"""
+        WITH {GROUP_MEMBERS_CTES}
+        SELECT m."group", COUNT(*) AS cars,
+               AVG(q."position_number")::float8 AS average_position
+        FROM members m
+        JOIN "qualifying_result" q ON q."constructor_id" = m."constructor_id"
+        WHERE q."race_id" IN (SELECT "id" FROM season_races)
+          AND q."position_number" IS NOT NULL
+        GROUP BY m."group" ORDER BY {_group_order('m."group"')}
+    """)
 
 
 def q1_gap_to_fastest(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -318,7 +382,7 @@ def q1_gap_to_fastest(engine: sqlalchemy.Engine) -> pd.DataFrame:
     in that race, divided by 1,000; then the mean across the group's cars
     with a Q1 time. Columns: `group`, `cars` and `gap_seconds` (unrounded).
     """
-    raise NotImplementedError("Issue #17")
+    return _gap_by_group(engine, "qualifying_result", "q1_millis", "cars")
 
 
 def average_finishing_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -327,7 +391,9 @@ def average_finishing_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
     Columns: `group`, `starts` (classified starts counted) and
     `average_position` (mean of `race_result.position_number`, unrounded).
     """
-    raise NotImplementedError("Issue #17")
+    return _starts_by_group(engine, """
+        COUNT(rr."position_number") AS starts,
+        AVG(rr."position_number")::float8 AS average_position""")
 
 
 def average_places_gained(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -337,7 +403,10 @@ def average_places_gained(engine: sqlalchemy.Engine) -> pd.DataFrame:
     `average_places_gained` (mean of `race_result.positions_gained`,
     unrounded).
     """
-    raise NotImplementedError("Issue #17")
+    return _starts_by_group(engine, """
+        COUNT(rr."position_number") AS starts,
+        AVG(rr."positions_gained") FILTER (WHERE rr."position_number" IS NOT NULL)::float8
+            AS average_places_gained""")
 
 
 def finishing_rate(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -346,7 +415,10 @@ def finishing_rate(engine: sqlalchemy.Engine) -> pd.DataFrame:
     Columns: `group`, `starts`, `classified` and `finishing_rate` (a share
     between 0 and 1, unrounded).
     """
-    raise NotImplementedError("Issue #17")
+    return _starts_by_group(engine, """
+        COUNT(*) AS starts,
+        COUNT(rr."position_number") AS classified,
+        COUNT(rr."position_number")::float8 / COUNT(*) AS finishing_rate""")
 
 
 def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -357,4 +429,4 @@ def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
     across the group's cars with a recorded lap. One lap per driver per race.
     Columns: `group`, `laps` (laps counted) and `gap_seconds` (unrounded).
     """
-    raise NotImplementedError("Issue #17")
+    return _gap_by_group(engine, "fastest_lap", "time_millis", "laps")
