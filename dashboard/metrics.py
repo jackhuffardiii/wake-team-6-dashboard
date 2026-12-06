@@ -31,6 +31,23 @@ def about(engine: sqlalchemy.Engine) -> pd.DataFrame:
     return read_sql(engine, "SELECT display_name, description, granularity FROM meta.about")
 
 
+# The latest 2026 round that has results. `race` lists all 23 rounds of 2026
+# but only some have results, so "latest" means the last round with result rows.
+LATEST_RACE_ID = """(
+    SELECT r."id" FROM "race" r
+    WHERE r."year" = 2026
+      AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
+    ORDER BY r."round" DESC LIMIT 1)"""
+
+
+# Constructors with at least one 2026 start (not DNQ, DNPQ, DNS, DNP or EX).
+STARTERS = """starters AS (
+            SELECT DISTINCT rr."constructor_id"
+            FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
+            WHERE r."year" = 2026
+              AND rr."position_text" NOT IN ('DNQ','DNPQ','DNS','DNP','EX')
+        )"""
+
 
 def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """Who is in each comparison group after the latest 2026 round with results.
@@ -41,7 +58,19 @@ def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
     midfield is `close_rivals` plus `other_midfield`; Haas is never in a group
     but its own. Positions come from `race_constructor_standing`.
     """
-    raise NotImplementedError("Issue #16")
+    return read_sql(engine, f"""
+        WITH {STARTERS}
+        SELECT st."constructor_id", s."position_number",
+               CASE WHEN st."constructor_id" = 'haas' THEN 'haas'
+                    WHEN s."position_number" <= 4 THEN 'top_four'
+                    WHEN s."position_number" BETWEEN 5 AND 8 THEN 'close_rivals'
+                    ELSE 'other_midfield' END AS "group"
+        FROM starters st
+        LEFT JOIN "race_constructor_standing" s
+               ON s."constructor_id" = st."constructor_id"
+              AND s."race_id" = {LATEST_RACE_ID}
+        ORDER BY s."position_number" NULLS LAST, st."constructor_id"
+    """)
 
 
 def standings_tie_out(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -52,7 +81,30 @@ def standings_tie_out(engine: sqlalchemy.Engine) -> pd.DataFrame:
     `sprint_race_result.points`) and `standings_points` (the official total
     from `race_constructor_standing`). The first two add up to the third.
     """
-    raise NotImplementedError("Issue #16")
+    return read_sql(engine, f"""
+        WITH {STARTERS},
+        gp AS (
+            SELECT rr."constructor_id", SUM(COALESCE(rr."points", 0)) AS pts
+            FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
+            WHERE r."year" = 2026 GROUP BY rr."constructor_id"
+        ),
+        sp AS (
+            SELECT x."constructor_id", SUM(COALESCE(x."points", 0)) AS pts
+            FROM "sprint_race_result" x JOIN "race" r ON r."id" = x."race_id"
+            WHERE r."year" = 2026 GROUP BY x."constructor_id"
+        )
+        SELECT st."constructor_id",
+               COALESCE(gp.pts, 0) AS grand_prix_points,
+               COALESCE(sp.pts, 0) AS sprint_points,
+               s."points" AS standings_points
+        FROM starters st
+        LEFT JOIN gp ON gp."constructor_id" = st."constructor_id"
+        LEFT JOIN sp ON sp."constructor_id" = st."constructor_id"
+        LEFT JOIN "race_constructor_standing" s
+               ON s."constructor_id" = st."constructor_id"
+              AND s."race_id" = {LATEST_RACE_ID}
+        ORDER BY s."points" DESC NULLS LAST, st."constructor_id"
+    """)
 
 
 def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
@@ -64,4 +116,22 @@ def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
     `season_constructor_standing`; 2026 reads `race_constructor_standing`
     after the latest round with results.
     """
-    raise NotImplementedError("Issue #16")
+    return read_sql(engine, f"""
+        WITH rows AS (
+            SELECT "year", "position_number", "points"
+            FROM "season_constructor_standing"
+            WHERE "year" BETWEEN 2006 AND 2025 AND "position_number" IS NOT NULL
+            UNION ALL
+            SELECT 2026, s."position_number", s."points"
+            FROM "race_constructor_standing" s
+            WHERE s."race_id" = {LATEST_RACE_ID} AND s."position_number" IS NOT NULL
+        ),
+        gaps AS (
+            SELECT "year",
+                   AVG("points") FILTER (WHERE "position_number" <= 4)
+                 / AVG("points") FILTER (WHERE "position_number" BETWEEN 5 AND 8) AS gap
+            FROM rows GROUP BY "year"
+        )
+        SELECT "year", gap, RANK() OVER (ORDER BY gap DESC) AS "rank"
+        FROM gaps ORDER BY "year"
+    """)
