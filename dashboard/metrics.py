@@ -139,3 +139,64 @@ def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
         SELECT "year", gap, RANK() OVER (ORDER BY gap DESC) AS "rank"
         FROM gaps ORDER BY "year"
     """)
+
+
+def points_per_start(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Grand Prix points per start for each comparison group, 2026 so far.
+
+    One row per group: `haas`, `close_rivals`, `midfield` (the close rivals
+    plus the rest of the midfield) and `top_four`. Columns: `group`, `starts`,
+    `points` (sum of `COALESCE(race_result.points, 0)`) and `points_per_start`
+    (unrounded). Pooled across the group's cars, each start counted once.
+    """
+    raise NotImplementedError("Issue #18")
+
+
+def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
+    """Expected points by grid slot: the grid-slot curve.
+
+    One row per grid position. Columns: `grid_position`, `starts` and
+    `expected_points` (mean Grand Prix points of every team's starts from that
+    slot, unrounded). Starts with no grid position are left out. The curve is
+    built from `first_year` to 2026 (2026 alone, 2025, or 2022), over the
+    season-so-far rounds of 2026 and every race of the earlier years.
+    """
+    raise NotImplementedError("Issue #18")
+
+
+def starting_position_cost(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
+    """Points per start Haas loses to where it starts on the grid.
+
+    One row per comparison group: `close_rivals`, `midfield` and `top_four`.
+    Columns: `group`, `group_expected` (the group's mean expected points from
+    its grid slots), `haas_expected` and `cost` (group minus Haas, unrounded),
+    over 2026 starts that have a grid position, with the curve from
+    `first_year` (see `expected_points_by_grid`).
+    """
+    raise NotImplementedError("Issue #18")
+
+
+def finishing_cost(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Points per start Haas loses by finishing less often than the group.
+
+    One row per comparison group: `close_rivals` and `midfield`. Columns:
+    `group`, `finishing_rate` (classified starts over starts),
+    `haas_finishing_rate`, `haas_points_per_classified_start` and `cost`
+    (the group's rate minus Haas's, times Haas's points per classified start,
+    unrounded). A negative cost means Haas finishes more often than the group.
+    """
+    raise NotImplementedError("Issue #18")
+
+
+def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
+    """The points-per-start gap to each group and its three parts.
+
+    One row per comparison group: `close_rivals`, `midfield` and `top_four`.
+    Columns: `group`, `gap` (group points per start minus Haas's),
+    `starting_position_cost`, `finishing_cost` and `race_pace_cost` (the gap
+    minus the other two, "race pace and everything else"), all unrounded. The
+    top four row has only `gap` and `starting_position_cost`; its two other
+    parts are null, because only the close rivals and the midfield are split.
+    `first_year` picks the grid-slot curve, as in `starting_position_cost`.
+    """
+    raise NotImplementedError("Issue #18")
