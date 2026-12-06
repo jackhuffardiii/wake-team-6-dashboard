@@ -35,6 +35,27 @@ def test_split_bar_draws_costs_and_gains_from_zero():
     assert min(bar.x) < 0  # a gain stays negative, left of the zero line
 
 
+def test_split_bar_value_labels_leave_room_and_do_not_overlap_category_labels():
+    """Issue #23 design note: "Race pace and everything else" must not run into its value.
+
+    A gain's value is written outside the bar, to the left of it, where the
+    category names sit. The axis has to stretch past the bars so both ends have
+    room for a label, and the category names must claim their own margin.
+    """
+    parts = pd.DataFrame(
+        {"part": ["Starting position", "Race pace and everything else", "Finishing"],
+         "cost": [1.41, -0.32, 0.09]}
+    )
+    fig = charts.split_bar(parts, "part", "cost")
+    xs = list(fig.data[0].x)
+    span = max(xs) - min(xs)
+    assert fig.layout.xaxis.range is not None, "the value axis needs a range wider than the bars"
+    low, high = fig.layout.xaxis.range
+    assert low <= min(xs) - 0.2 * span  # room left of the gain for its label
+    assert high >= max(xs) + 0.2 * span  # room right of the cost for its label
+    assert fig.layout.yaxis.automargin is True  # category names get their own margin
+
+
 def test_ranked_bar_puts_the_largest_on_top_in_the_accent():
     fig = charts.ranked_bar(REGIONS, "region", "sales")
     bar = fig.data[0]
