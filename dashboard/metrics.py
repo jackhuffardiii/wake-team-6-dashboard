@@ -118,6 +118,19 @@ def standings_tie_out(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """)
 
 
+def constructor_names(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """The display name of every constructor with a 2026 start.
+
+    Columns: `constructor_id` and `name`, as written in the `constructor` table.
+    """
+    return read_sql(engine, f"""
+        WITH {STARTERS}
+        SELECT c."id" AS constructor_id, c."name"
+        FROM "constructor" c JOIN starters st ON st."constructor_id" = c."id"
+        ORDER BY c."id"
+    """)
+
+
 def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """How far the front is from the close rivals, season by season.
 

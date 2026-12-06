@@ -21,10 +21,12 @@ What the tests expect the screen to look like (design.md, screen 1):
 """
 
 import ast
+import base64
 import json
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.io as pio
 import pytest
@@ -78,7 +80,14 @@ def _figures(app):
 def _bars(fig) -> dict:
     """Label to value; a trailing "(23 laps)" on a label is not part of the name."""
     labels = [re.sub(r"\s*\(.*\)\s*$", "", str(y)) for y in fig.data[0].y]
-    return dict(zip(labels, [float(x) for x in fig.data[0].x]))
+    return dict(zip(labels, [float(x) for x in _unpack(fig.data[0].x)]))
+
+
+def _unpack(values):
+    """Bar values as a list; Plotly 7 may hand them over packed as {dtype, bdata}."""
+    if isinstance(values, dict) and "bdata" in values:
+        return np.frombuffer(base64.b64decode(values["bdata"]), dtype=values["dtype"])
+    return values
 
 
 def _group_bar(app, expected: dict):
