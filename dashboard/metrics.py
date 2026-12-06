@@ -521,3 +521,62 @@ def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
     the one in `expected_points_by_grid` built from 2026 alone.
     """
     return _reliability_by_group(engine, POINTS_LOST_SELECT)
+
+
+# ---- Screen 3: pit lane (Issue #20) ----------------------------------------
+
+def pit_stop_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Haas's per-stop gap in each 2026 race so far, against each comparison group.
+
+    One row per race and comparison group (`close_rivals`, `midfield`,
+    `top_four`), only for races where both Haas and the group made a stop.
+    Columns: `race_id`, `round`, `group`, `haas_median_seconds`,
+    `group_median_seconds` and `gap_seconds` (Haas's median `pit_stop.time_millis`
+    minus the group's, divided by 1,000; positive means Haas is slower).
+    Ordered by round, then close rivals, midfield, top four.
+    """
+    raise NotImplementedError("Issue #20")
+
+
+def pit_stop_gap_season(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """The season mean of `pit_stop_gap_by_race`, one row per comparison group.
+
+    Columns: `group` (`close_rivals`, `midfield`, `top_four`), `races` (races
+    in the mean) and `gap_seconds` (mean of the per-race gaps, unrounded).
+    """
+    raise NotImplementedError("Issue #20")
+
+
+def pit_time_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Haas's pit-lane time gap per classified car in each 2026 race so far.
+
+    One row per race and comparison group (`close_rivals`, `midfield`,
+    `top_four`), only for races with a classified car in both Haas and the
+    group. Columns: `race_id`, `round`, `group`, `haas_seconds_per_car` (total
+    `pit_stop.time_millis` of Haas's classified cars divided by their number,
+    in seconds; a classified car with no stops counts as 0), `group_seconds_per_car`
+    (the same for the group) and `gap_seconds` (Haas minus the group; positive
+    means Haas loses more time). Ordered by round, then close rivals, midfield,
+    top four.
+    """
+    raise NotImplementedError("Issue #20")
+
+
+def pit_time_gap_season(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """The season mean of `pit_time_gap_by_race`, one row per comparison group.
+
+    Columns: `group` (`close_rivals`, `midfield`, `top_four`), `races` (races
+    in the mean) and `gap_seconds` (mean of the per-race gaps, unrounded).
+    """
+    raise NotImplementedError("Issue #20")
+
+
+def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Pit stops per classified start, 2026 so far, one row per group.
+
+    Groups `haas`, `close_rivals`, `midfield`, `top_four`, in that order.
+    Columns: `group`, `stops` (stops made by classified cars), `classified_starts`
+    (race results with a `position_number`) and `stops_per_car` (`stops` divided
+    by `classified_starts`, unrounded).
+    """
+    raise NotImplementedError("Issue #20")
