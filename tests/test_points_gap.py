@@ -34,6 +34,8 @@ def _raw(engine):
     Groups come from the standings after the latest round: positions 1-4 top
     four, 5-8 close rivals (Haas excluded), other 2026 starters midfield.
     """
+    # The non-start list and "classified = has a finishing position" mirror the
+    # rules in dashboard/metrics.py (_NOT_A_START); keep the two in step.
     rows = read_sql(engine, """
         SELECT r."year", rr."constructor_id", rr."grid_position_number" AS grid,
                COALESCE(rr."points", 0) AS pts, rr."position_number" AS pos
@@ -222,6 +224,18 @@ def test_ac24_starting_position_and_race_pace_on_three_curves(engine):
     for first_year in (2026, 2025, 2022):
         row = points_gap_split(engine, first_year).set_index("group").loc["close_rivals"]
         start.append(round(float(row["starting_position_cost"]), 2))
-        pace.append(round(float(row["race_pace_cost"]), 2) + 0.0)
+        pace.append(round(float(row["race_pace_cost"]), 2))
     assert start == [1.41, 0.98, 1.09]
     assert pace == [-0.32, 0.11, 0.00]
+
+
+def test_ac24_midfield_on_three_curves(engine):
+    """Midfield: starting position cost 0.51 / 0.34 / 0.36 and race pace part
+    -0.20 / -0.02 / -0.04 on the 2026, 2025-26 and 2022-26 curves."""
+    start, pace = [], []
+    for first_year in (2026, 2025, 2022):
+        row = points_gap_split(engine, first_year).set_index("group").loc["midfield"]
+        start.append(round(float(row["starting_position_cost"]), 2))
+        pace.append(round(float(row["race_pace_cost"]), 2))
+    assert start == [0.51, 0.34, 0.36]
+    assert pace == [-0.20, -0.02, -0.04]

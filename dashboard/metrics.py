@@ -180,6 +180,7 @@ GAP_CTES = f"""{STARTERS}, {COMPARISON_GROUPS},
             GROUP BY rr."grid_position_number"
         )"""
 
+
 def _group_order(column: str = '"group"') -> str:
     """SQL that sorts groups Haas, close rivals, midfield, top four."""
     return (f"CASE {column} WHEN 'haas' THEN 1 WHEN 'close_rivals' THEN 2 "
@@ -256,7 +257,7 @@ def finishing_cost(engine: sqlalchemy.Engine) -> pd.DataFrame:
         WITH {GAP_CTES},
         rates AS (
             SELECT "group", AVG(classified::int)::float8 AS rate,
-                   SUM(pts) / COUNT(*) FILTER (WHERE classified) AS points_per_classified
+                   SUM(pts) / NULLIF(COUNT(*) FILTER (WHERE classified), 0) AS points_per_classified
             FROM set_starts GROUP BY "group"
         )
         SELECT g."group", g.rate AS finishing_rate, h.rate AS haas_finishing_rate,
