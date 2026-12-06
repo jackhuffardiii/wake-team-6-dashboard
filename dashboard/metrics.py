@@ -57,6 +57,10 @@ def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
     one of `top_four`, `haas`, `close_rivals` or `other_midfield`. The
     midfield is `close_rivals` plus `other_midfield`; Haas is never in a group
     but its own. Positions come from `race_constructor_standing`.
+
+    Haas is labelled `haas` whatever its position, even inside the top four.
+    A starter with no standings row at that round has no position and falls
+    into `other_midfield`; this does not happen after round 12.
     """
     return read_sql(engine, f"""
         WITH {STARTERS}
