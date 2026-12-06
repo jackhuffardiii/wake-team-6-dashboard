@@ -521,3 +521,137 @@ def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
     the one in `expected_points_by_grid` built from 2026 alone.
     """
     return _reliability_by_group(engine, POINTS_LOST_SELECT)
+
+
+# ---- Screen 3: pit lane (Issue #20) ----------------------------------------
+
+def _season_mean(by_race: pd.DataFrame) -> pd.DataFrame:
+    """Mean of `gap_seconds` per group over the races in `by_race`, close rivals, midfield, top four."""
+    order = ["close_rivals", "midfield", "top_four"]
+    out = by_race.groupby("group")["gap_seconds"].agg(["size", "mean"]).reindex(order)
+    return (out.rename(columns={"size": "races", "mean": "gap_seconds"})
+            .reset_index())
+
+
+def pit_stop_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Haas's per-stop gap in each 2026 race so far, against each comparison group.
+
+    One row per race and comparison group (`close_rivals`, `midfield`,
+    `top_four`), only for races where both Haas and the group made a stop.
+    Columns: `race_id`, `round`, `group`, `haas_median_seconds`,
+    `group_median_seconds` and `gap_seconds` (Haas's median `pit_stop.time_millis`
+    minus the group's, divided by 1,000; positive means Haas is slower).
+    Ordered by round, then close rivals, midfield, top four.
+    """
+    return read_sql(engine, f"""
+        WITH {GROUP_MEMBERS_CTES},
+        med AS (
+            SELECT ps."race_id", m."group",
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY ps."time_millis"::float8) AS median_ms
+            FROM "pit_stop" ps
+            JOIN members m ON m."constructor_id" = ps."constructor_id"
+            WHERE ps."race_id" IN (SELECT "id" FROM season_races)
+              AND ps."time_millis" IS NOT NULL
+            GROUP BY ps."race_id", m."group"
+        )
+        SELECT r."id" AS race_id, r."round", g."group",
+               h.median_ms / 1000 AS haas_median_seconds,
+               g.median_ms / 1000 AS group_median_seconds,
+               (h.median_ms - g.median_ms) / 1000 AS gap_seconds
+        FROM med h
+        JOIN med g ON g."race_id" = h."race_id" AND g."group" <> 'haas'
+        JOIN "race" r ON r."id" = h."race_id"
+        WHERE h."group" = 'haas'
+        ORDER BY r."round", {_group_order('g."group"')}
+    """)
+
+
+def pit_stop_gap_season(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """The season mean of `pit_stop_gap_by_race`, one row per comparison group.
+
+    Columns: `group` (`close_rivals`, `midfield`, `top_four`), `races` (races
+    in the mean) and `gap_seconds` (mean of the per-race gaps, unrounded).
+    """
+    return _season_mean(pit_stop_gap_by_race(engine))
+
+
+def pit_time_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Haas's pit-lane time gap per classified car in each 2026 race so far.
+
+    One row per race and comparison group (`close_rivals`, `midfield`,
+    `top_four`), only for races with a classified car in both Haas and the
+    group. Columns: `race_id`, `round`, `group`, `haas_seconds_per_car` (total
+    `pit_stop.time_millis` of Haas's classified cars divided by their number,
+    in seconds; a classified car with no stops counts as 0), `group_seconds_per_car`
+    (the same for the group) and `gap_seconds` (Haas minus the group; positive
+    means Haas loses more time). Ordered by round, then close rivals, midfield,
+    top four.
+    """
+    return read_sql(engine, f"""
+        WITH {GROUP_MEMBERS_CTES},
+        car_time AS (
+            SELECT rr."race_id", rr."driver_id", rr."constructor_id",
+                   COALESCE((SELECT SUM(ps."time_millis"::float8) FROM "pit_stop" ps
+                             WHERE ps."race_id" = rr."race_id"
+                               AND ps."driver_id" = rr."driver_id"), 0) AS ms
+            FROM "race_result" rr
+            WHERE rr."race_id" IN (SELECT "id" FROM season_races)
+              AND rr."position_number" IS NOT NULL
+        ),
+        per_car AS (
+            SELECT c."race_id", m."group", AVG(c.ms) / 1000 AS seconds_per_car
+            FROM car_time c JOIN members m ON m."constructor_id" = c."constructor_id"
+            GROUP BY c."race_id", m."group"
+        )
+        SELECT r."id" AS race_id, r."round", g."group",
+               h.seconds_per_car AS haas_seconds_per_car,
+               g.seconds_per_car AS group_seconds_per_car,
+               h.seconds_per_car - g.seconds_per_car AS gap_seconds
+        FROM per_car h
+        JOIN per_car g ON g."race_id" = h."race_id" AND g."group" <> 'haas'
+        JOIN "race" r ON r."id" = h."race_id"
+        WHERE h."group" = 'haas'
+        ORDER BY r."round", {_group_order('g."group"')}
+    """)
+
+
+def pit_time_gap_season(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """The season mean of `pit_time_gap_by_race`, one row per comparison group.
+
+    Columns: `group` (`close_rivals`, `midfield`, `top_four`), `races` (races
+    in the mean) and `gap_seconds` (mean of the per-race gaps, unrounded).
+    """
+    return _season_mean(pit_time_gap_by_race(engine))
+
+
+def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Pit stops per classified start, 2026 so far, one row per group.
+
+    Groups `haas`, `close_rivals`, `midfield`, `top_four`, in that order.
+    Columns: `group`, `stops` (stops made by classified cars), `classified_starts`
+    (race results with a `position_number`) and `stops_per_car` (`stops` divided
+    by `classified_starts`, unrounded).
+    """
+    return read_sql(engine, f"""
+        WITH {GROUP_MEMBERS_CTES},
+        cars AS (
+            SELECT m."group", rr."race_id", rr."driver_id"
+            FROM members m
+            JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
+            WHERE rr."race_id" IN (SELECT "id" FROM season_races)
+              AND rr."position_number" IS NOT NULL
+        ),
+        stops AS (
+            SELECT "race_id", "driver_id", COUNT(*) AS n
+            FROM "pit_stop"
+            WHERE "race_id" IN (SELECT "id" FROM season_races)
+            GROUP BY "race_id", "driver_id"
+        )
+        SELECT c."group",
+               COALESCE(SUM(s.n), 0)::int AS stops,
+               COUNT(*) AS classified_starts,
+               COALESCE(SUM(s.n), 0)::float8 / COUNT(*) AS stops_per_car
+        FROM cars c
+        LEFT JOIN stops s ON s."race_id" = c."race_id" AND s."driver_id" = c."driver_id"
+        GROUP BY c."group" ORDER BY {_group_order('c."group"')}
+    """)
