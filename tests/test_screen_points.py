@@ -315,6 +315,66 @@ def test_ac22_haas_race_lap_gap_reconciles_to_fastest_laps(screen, engine):
 
 
 # ---------------------------------------------------------------------------
+# Every group's values tied to raw rows (Haas alone is not enough)
+# ---------------------------------------------------------------------------
+
+def _group_ids(engine) -> dict[str, list[str]]:
+    teams = _teams(engine)
+    return {"Haas": teams["haas"], "Close rivals": teams["close"],
+            "Midfield": teams["mid"], "Top four": teams["top"]}
+
+
+def _mean_gap_to_fastest(engine, sql: str, ids: list[str]) -> float:
+    """Mean gap to each race's fastest time over a group's rows, in seconds."""
+    rows = read_sql(engine, sql)
+    rows["gap"] = (rows["ms"] - rows.groupby("race_id")["ms"].transform("min")) / 1000
+    return rows[rows["constructor_id"].isin(ids)]["gap"].mean()
+
+
+def test_all_groups_average_qualifying_position_reconciles_to_qualifying_rows(screen, engine):
+    rows = read_sql(engine, """
+        SELECT q."constructor_id", q."position_number"::float8 AS pos
+        FROM "qualifying_result" q JOIN "race" r ON r."id" = q."race_id"
+        WHERE r."year" = 2026 AND q."position_number" IS NOT NULL""")
+    table = _group_table(screen)
+    for group, ids in _group_ids(engine).items():
+        independent = rows[rows["constructor_id"].isin(ids)]["pos"].mean()
+        assert round(_number(table.loc[group, "Average qualifying position"]), 2) == round(independent, 2), group
+
+
+def test_all_groups_q1_gap_reconciles_to_q1_times(screen, engine):
+    sql = """SELECT q."race_id", q."constructor_id", q."q1_millis"::float8 AS ms
+             FROM "qualifying_result" q JOIN "race" r ON r."id" = q."race_id"
+             WHERE r."year" = 2026 AND q."q1_millis" IS NOT NULL"""
+    shown = {}
+    for fig in _figures(screen):
+        if set(_bars(fig)) == set(GROUPS):
+            shown = _bars(fig)
+            break  # the Q1 chart is drawn before the race lap chart
+    for group, ids in _group_ids(engine).items():
+        assert round(shown[group], 2) == round(_mean_gap_to_fastest(engine, sql, ids), 2), group
+
+
+def test_all_groups_race_lap_gap_reconciles_to_fastest_laps(screen, engine):
+    sql = """SELECT f."race_id", f."constructor_id", f."time_millis"::float8 AS ms
+             FROM "fastest_lap" f JOIN "race" r ON r."id" = f."race_id"
+             WHERE r."year" = 2026 AND f."time_millis" IS NOT NULL"""
+    shown = _group_bar(screen, {"Haas": 2.51, "Close rivals": 1.90, "Midfield": 2.69, "Top four": 0.72})
+    for group, ids in _group_ids(engine).items():
+        assert round(shown[group], 2) == round(_mean_gap_to_fastest(engine, sql, ids), 2), group
+
+
+def test_all_groups_finishing_rate_reconciles_to_result_rows(screen, engine):
+    starts = _starts(engine)
+    table = _group_table(screen)
+    for group, ids in _group_ids(engine).items():
+        rows = starts[starts["constructor_id"].isin(ids)]
+        cell = str(table.loc[group, "Finishing rate"])
+        assert f"{100 * rows['classified'].sum() / len(rows):.1f}%" in cell, group
+        assert f"{rows['classified'].sum()} of {len(rows)}" in cell, group
+
+
+# ---------------------------------------------------------------------------
 # AC-5: the points-per-start gap and its three parts; the four tiles
 # ---------------------------------------------------------------------------
 
@@ -419,9 +479,9 @@ def test_ac6_standings_totals_reconcile_to_the_standings_table(screen, engine):
 # ---------------------------------------------------------------------------
 
 def test_ac24_note_gives_the_range_across_the_three_grid_curves(screen):
-    note = _block_with(screen, "0.98", "1.09", "0.11", "0.00")
-    assert note, ("one note should give the starting position cost on the 2025-26 and 2022-26 curves "
-                  "(0.98 and 1.09) and race pace and everything else (0.11 and 0.00)")
+    note = _block_with(screen, "1.41", "-0.32", "0.98", "1.09", "0.11", "0.00")
+    assert note, ("one note should give the starting position cost on the 2026, 2025-26 and 2022-26 curves "
+                  "(1.41, 0.98 and 1.09) and race pace and everything else (-0.32, 0.11 and 0.00)")
     assert "2025" in note and "2022" in note
 
 

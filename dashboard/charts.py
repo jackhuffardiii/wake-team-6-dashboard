@@ -62,10 +62,10 @@ def kpi_row(tiles: list[dict]) -> None:
     Each tile is {"label", "value", "kind"} plus, optionally, "delta" (the
     change against the comparison, same kind, written to the same precision
     as the value) and "versus" (what it is compared with, such as "vs last
-    year") and "delta_color" ("inverse" when a rise is bad news, so it shows red).
+    year") and "delta_text" (a comparison in words instead of a number) and "delta_color" ("inverse" when a rise is bad news, so it shows red).
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
-        delta = None
+        delta = tile.get("delta_text")  # a plain-words comparison, such as "largest part"
         if tile.get("delta") is not None:
             sign = "+" if float(tile["delta"]) >= 0 else "-"
             precision = _kind(tile["kind"], float(tile["value"]))
@@ -133,7 +133,7 @@ def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points") ->
     # Room at both ends: a gain's value is written left of its bar, where the
     # category names sit, and a cost's value right of its bar.
     low, high = min(0, data[value].min()), max(0, data[value].max())
-    pad = 0.35 * ((high - low) or 1)
+    pad = 0.6 * ((high - low) or 1)
     fig.update_xaxes(visible=False, range=[low - pad, high + pad])
     fig.update_yaxes(automargin=True)
     fig.add_vline(x=0, line_color=TEXT, line_width=1)

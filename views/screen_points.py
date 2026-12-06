@@ -91,7 +91,7 @@ def screen_points() -> None:
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
          "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals"},
         {"label": "Starting position cost", "value": cost, "kind": "points",
-         "delta": cost - gap, "versus": "over the whole gap", "delta_color": "inverse"},
+         "delta_text": "largest part", "delta_color": "inverse"},
         {"label": "Q1 gap to fastest", "value": q1["haas"], "kind": "seconds",
          "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "inverse"},
         {"label": f"Standings, {_ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
@@ -117,9 +117,10 @@ def screen_points() -> None:
     c25 = d["split_2025"].set_index("group").loc["close_rivals"]
     c22 = d["split_2022"].set_index("group").loc["close_rivals"]
     st.caption(
-        "On grid-slot curves built from 2025 and 2026, and from 2022 to 2026, the starting position "
-        f"cost against the close rivals is {_two_places(c25['starting_position_cost'])} and "
-        f"{_two_places(c22['starting_position_cost'])}, and race pace and everything else is "
+        "Starting position cost against the close rivals is "
+        f"{_two_places(cost)} on the 2026 grid-slot curve, {_two_places(c25['starting_position_cost'])} "
+        f"on the 2025-26 curve and {_two_places(c22['starting_position_cost'])} on the 2022-26 curve; "
+        f"race pace and everything else is {_two_places(close['race_pace_cost'])}, "
         f"{_two_places(c25['race_pace_cost'])} and {_two_places(c22['race_pace_cost'])}."
     )
     st.caption(f"Top four, for reference: gap {_two_places(top['gap'])} points per start, "
