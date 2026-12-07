@@ -31,20 +31,43 @@ def about(engine: sqlalchemy.Engine) -> pd.DataFrame:
     return read_sql(engine, "SELECT display_name, description, granularity FROM meta.about")
 
 
-# The latest 2026 round that has results. `race` lists all 23 rounds of 2026
-# but only some have results, so "latest" means the last round with result rows.
-LATEST_RACE_ID = """(
+# The "Through round" slider (Issue #27): every figure on screens 1 to 3 reads
+# 2026 up to round `:through_round`. A null value means every round with
+# results, so each function's default (`through_round=None`) is the latest round.
+THROUGH_ROUND = 'r."round" <= COALESCE(CAST(:through_round AS int), r."round")'
+
+
+def rounds_with_results(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """The 2026 rounds that have results, for the "Through round" slider.
+
+    One row per round, in order. Columns: `round`, `grand_prix` (the event's
+    short name, e.g. "Monaco GP") and `date`. The last row is the slider's top
+    end and default.
+    """
+    return read_sql(engine, """
+        SELECT r."round", gp."short_name" AS grand_prix, r."date"
+        FROM "race" r JOIN "grand_prix" gp ON gp."id" = r."grand_prix_id"
+        WHERE r."year" = 2026
+          AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
+        ORDER BY r."round"
+    """)
+
+
+# The latest 2026 round that has results, up to the chosen round. `race` lists
+# all 23 rounds of 2026 but only some have results, so "latest" means the last
+# round with result rows.
+LATEST_RACE_ID = f"""(
     SELECT r."id" FROM "race" r
-    WHERE r."year" = 2026
+    WHERE r."year" = 2026 AND {THROUGH_ROUND}
       AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
     ORDER BY r."round" DESC LIMIT 1)"""
 
 
 # Constructors with at least one 2026 start (not DNQ, DNPQ, DNS, DNP or EX).
-STARTERS = """starters AS (
+STARTERS = f"""starters AS (
             SELECT DISTINCT rr."constructor_id"
             FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
-            WHERE r."year" = 2026
+            WHERE r."year" = 2026 AND {THROUGH_ROUND}
               AND rr."position_text" NOT IN ('DNQ','DNPQ','DNS','DNP','EX')
         )"""
 
@@ -63,7 +86,7 @@ COMPARISON_GROUPS = f"""cg AS (
         )"""
 
 
-def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def comparison_groups(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Who is in each comparison group after the latest 2026 round with results.
 
     One row per constructor with a 2026 start. Columns: `constructor_id`,
@@ -81,10 +104,10 @@ def comparison_groups(engine: sqlalchemy.Engine) -> pd.DataFrame:
         SELECT "constructor_id", "position_number", "group"
         FROM cg
         ORDER BY "position_number" NULLS LAST, "constructor_id"
-    """)
+    """, {"through_round": through_round})
 
 
-def standings_tie_out(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def standings_tie_out(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Each team's points three ways, after the latest 2026 round with results.
 
     One row per constructor with a 2026 start. Columns: `constructor_id`,
@@ -97,12 +120,12 @@ def standings_tie_out(engine: sqlalchemy.Engine) -> pd.DataFrame:
         gp AS (
             SELECT rr."constructor_id", SUM(COALESCE(rr."points", 0)) AS pts
             FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
-            WHERE r."year" = 2026 GROUP BY rr."constructor_id"
+            WHERE r."year" = 2026 AND {THROUGH_ROUND} GROUP BY rr."constructor_id"
         ),
         sp AS (
             SELECT x."constructor_id", SUM(COALESCE(x."points", 0)) AS pts
             FROM "sprint_race_result" x JOIN "race" r ON r."id" = x."race_id"
-            WHERE r."year" = 2026 GROUP BY x."constructor_id"
+            WHERE r."year" = 2026 AND {THROUGH_ROUND} GROUP BY x."constructor_id"
         )
         SELECT st."constructor_id",
                COALESCE(gp.pts, 0) AS grand_prix_points,
@@ -115,10 +138,10 @@ def standings_tie_out(engine: sqlalchemy.Engine) -> pd.DataFrame:
                ON s."constructor_id" = st."constructor_id"
               AND s."race_id" = {LATEST_RACE_ID}
         ORDER BY s."points" DESC NULLS LAST, st."constructor_id"
-    """)
+    """, {"through_round": through_round})
 
 
-def constructor_names(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def constructor_names(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """The display name of every constructor with a 2026 start.
 
     Columns: `constructor_id` and `name`, as written in the `constructor` table.
@@ -128,10 +151,10 @@ def constructor_names(engine: sqlalchemy.Engine) -> pd.DataFrame:
         SELECT c."id" AS constructor_id, c."name"
         FROM "constructor" c JOIN starters st ON st."constructor_id" = c."id"
         ORDER BY c."id"
-    """)
+    """, {"through_round": through_round})
 
 
-def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def front_to_close_rivals_gap(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """How far the front is from the close rivals, season by season.
 
     One row per season from 2006 to 2026. Columns: `year`, `gap` (average
@@ -158,7 +181,7 @@ def front_to_close_rivals_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
         )
         SELECT "year", gap, RANK() OVER (ORDER BY gap DESC) AS "rank"
         FROM gaps ORDER BY "year"
-    """)
+    """, {"through_round": through_round})
 
 
 # Shared building blocks for the points-per-start figures. The four sets Haas
@@ -181,13 +204,15 @@ GAP_CTES = f"""{STARTERS}, {COMPARISON_GROUPS},
             FROM members m
             JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
             JOIN "race" r ON r."id" = rr."race_id"
-            WHERE r."year" = 2026 AND rr."position_text" NOT IN {_NOT_A_START}
+            WHERE r."year" = 2026 AND {THROUGH_ROUND}
+              AND rr."position_text" NOT IN {_NOT_A_START}
         ),
         curve AS (
             SELECT rr."grid_position_number" AS grid, COUNT(*) AS starts,
                    AVG(COALESCE(rr."points", 0))::float8 AS expected_points
             FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
             WHERE r."year" BETWEEN :first_year AND 2026
+              AND (r."year" < 2026 OR {THROUGH_ROUND})
               AND rr."grid_position_number" IS NOT NULL
               AND rr."position_text" NOT IN {_NOT_A_START}
             GROUP BY rr."grid_position_number"
@@ -200,7 +225,7 @@ def _group_order(column: str = '"group"') -> str:
             f"WHEN 'midfield' THEN 3 ELSE 4 END")
 
 
-def points_per_start(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def points_per_start(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Grand Prix points per start for each comparison group, 2026 so far.
 
     One row per group: `haas`, `close_rivals`, `midfield` (the close rivals
@@ -213,10 +238,10 @@ def points_per_start(engine: sqlalchemy.Engine) -> pd.DataFrame:
         SELECT "group", COUNT(*) AS starts, SUM(pts) AS points,
                SUM(pts) / COUNT(*) AS points_per_start
         FROM set_starts GROUP BY "group" ORDER BY {_group_order()}
-    """, {"first_year": 2026})
+    """, {"first_year": 2026, "through_round": through_round})
 
 
-def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
+def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026, through_round: int | None = None) -> pd.DataFrame:
     """Expected points by grid slot: the grid-slot curve.
 
     One row per grid position. Columns: `grid_position`, `starts` and
@@ -229,10 +254,10 @@ def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026) -
         WITH {GAP_CTES}
         SELECT grid AS grid_position, starts, expected_points
         FROM curve ORDER BY grid
-    """, {"first_year": first_year})
+    """, {"first_year": first_year, "through_round": through_round})
 
 
-def starting_position_cost(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
+def starting_position_cost(engine: sqlalchemy.Engine, first_year: int = 2026, through_round: int | None = None) -> pd.DataFrame:
     """Points per start Haas loses to where it starts on the grid.
 
     One row per comparison group: `close_rivals`, `midfield` and `top_four`.
@@ -254,10 +279,10 @@ def starting_position_cost(engine: sqlalchemy.Engine, first_year: int = 2026) ->
         CROSS JOIN (SELECT expected FROM expected WHERE "group" = 'haas') h
         WHERE e."group" <> 'haas'
         ORDER BY {_group_order('e."group"')}
-    """, {"first_year": first_year})
+    """, {"first_year": first_year, "through_round": through_round})
 
 
-def finishing_cost(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def finishing_cost(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Points per start Haas loses by finishing less often than the group.
 
     One row per comparison group: `close_rivals` and `midfield`. Columns:
@@ -280,10 +305,10 @@ def finishing_cost(engine: sqlalchemy.Engine) -> pd.DataFrame:
         CROSS JOIN (SELECT rate, points_per_classified FROM rates WHERE "group" = 'haas') h
         WHERE g."group" IN ('close_rivals', 'midfield')
         ORDER BY {_group_order('g."group"')}
-    """, {"first_year": 2026})
+    """, {"first_year": 2026, "through_round": through_round})
 
 
-def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.DataFrame:
+def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026, through_round: int | None = None) -> pd.DataFrame:
     """The points-per-start gap to each group and its three parts.
 
     One row per comparison group: `close_rivals`, `midfield` and `top_four`.
@@ -294,11 +319,11 @@ def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026) -> pd.Da
     parts are null, because only the close rivals and the midfield are split.
     `first_year` picks the grid-slot curve, as in `starting_position_cost`.
     """
-    pps = points_per_start(engine).set_index("group")["points_per_start"].astype(float)
+    pps = points_per_start(engine, through_round).set_index("group")["points_per_start"].astype(float)
     split = pd.DataFrame({"group": ["close_rivals", "midfield", "top_four"]})
     split["gap"] = split["group"].map(pps - pps["haas"])
-    start = starting_position_cost(engine, first_year).set_index("group")["cost"]
-    finish = finishing_cost(engine).set_index("group")["cost"]
+    start = starting_position_cost(engine, first_year, through_round).set_index("group")["cost"]
+    finish = finishing_cost(engine, through_round).set_index("group")["cost"]
     split["starting_position_cost"] = split["group"].map(start).astype(float)
     split["finishing_cost"] = split["group"].map(finish).astype(float)
     split["race_pace_cost"] = (
@@ -326,12 +351,12 @@ GROUP_MEMBERS_CTES = f"""{STARTERS}, {COMPARISON_GROUPS},
         ),
         season_races AS (
             SELECT r."id" FROM "race" r
-            WHERE r."year" = 2026
+            WHERE r."year" = 2026 AND {THROUGH_ROUND}
               AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
         )"""
 
 
-def _gap_by_group(engine: sqlalchemy.Engine, table: str, column: str, count_name: str) -> pd.DataFrame:
+def _gap_by_group(engine: sqlalchemy.Engine, table: str, column: str, count_name: str, through_round: int | None = None) -> pd.DataFrame:
     """Mean seconds behind the fastest car of the same race, per group.
 
     `table` is a trusted session view (never viewer input). The fastest time is
@@ -350,10 +375,10 @@ def _gap_by_group(engine: sqlalchemy.Engine, table: str, column: str, count_name
                AVG((x.ms - x.best_ms) / 1000) AS gap_seconds
         FROM times x JOIN members m ON m."constructor_id" = x."constructor_id"
         GROUP BY m."group" ORDER BY {_group_order('m."group"')}
-    """)
+    """, {"through_round": through_round})
 
 
-def _starts_by_group(engine: sqlalchemy.Engine, select: str) -> pd.DataFrame:
+def _starts_by_group(engine: sqlalchemy.Engine, select: str, through_round: int | None = None) -> pd.DataFrame:
     """Aggregate every 2026 start (not DNQ, DNPQ, DNS, DNP or EX) by group.
 
     `select` is a trusted SQL fragment of aggregates over `rr`, the start row.
@@ -366,10 +391,10 @@ def _starts_by_group(engine: sqlalchemy.Engine, select: str) -> pd.DataFrame:
         WHERE rr."race_id" IN (SELECT "id" FROM season_races)
           AND rr."position_text" NOT IN {_NOT_A_START}
         GROUP BY m."group" ORDER BY {_group_order('m."group"')}
-    """)
+    """, {"through_round": through_round})
 
 
-def average_qualifying_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def average_qualifying_position(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Average qualifying position for each comparison group, 2026 so far.
 
     Columns: `group`, `cars` (qualifying rows counted) and `average_position`
@@ -385,20 +410,20 @@ def average_qualifying_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
         WHERE q."race_id" IN (SELECT "id" FROM season_races)
           AND q."position_number" IS NOT NULL
         GROUP BY m."group" ORDER BY {_group_order('m."group"')}
-    """)
+    """, {"through_round": through_round})
 
 
-def q1_gap_to_fastest(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def q1_gap_to_fastest(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Q1 gap to the fastest car, in seconds, for each comparison group.
 
     Per race, each car's `q1_millis` minus the fastest `q1_millis` of any car
     in that race, divided by 1,000; then the mean across the group's cars
     with a Q1 time. Columns: `group`, `cars` and `gap_seconds` (unrounded).
     """
-    return _gap_by_group(engine, "qualifying_result", "q1_millis", "cars")
+    return _gap_by_group(engine, "qualifying_result", "q1_millis", "cars", through_round)
 
 
-def average_finishing_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def average_finishing_position(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Average finishing position in classified starts, for each group.
 
     Columns: `group`, `starts` (classified starts counted) and
@@ -406,10 +431,10 @@ def average_finishing_position(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """
     return _starts_by_group(engine, """
         COUNT(rr."position_number") AS starts,
-        AVG(rr."position_number")::float8 AS average_position""")
+        AVG(rr."position_number")::float8 AS average_position""", through_round)
 
 
-def average_places_gained(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def average_places_gained(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Average places gained from the grid in classified starts, for each group.
 
     Columns: `group`, `starts` (classified starts counted) and
@@ -419,10 +444,10 @@ def average_places_gained(engine: sqlalchemy.Engine) -> pd.DataFrame:
     return _starts_by_group(engine, """
         COUNT(rr."position_number") AS starts,
         AVG(rr."positions_gained") FILTER (WHERE rr."position_number" IS NOT NULL)::float8
-            AS average_places_gained""")
+            AS average_places_gained""", through_round)
 
 
-def finishing_rate(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def finishing_rate(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Finishing rate for each group: classified starts over starts.
 
     Columns: `group`, `starts`, `classified` and `finishing_rate` (a share
@@ -431,10 +456,10 @@ def finishing_rate(engine: sqlalchemy.Engine) -> pd.DataFrame:
     return _starts_by_group(engine, """
         COUNT(*) AS starts,
         COUNT(rr."position_number") AS classified,
-        COUNT(rr."position_number")::float8 / COUNT(*) AS finishing_rate""")
+        COUNT(rr."position_number")::float8 / COUNT(*) AS finishing_rate""", through_round)
 
 
-def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def fastest_lap_gap(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Fastest race lap gap to the quickest car, in seconds, for each group.
 
     Per race, each car's fastest race lap (`fastest_lap.time_millis`) minus
@@ -442,7 +467,7 @@ def fastest_lap_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
     across the group's cars with a recorded lap. One lap per driver per race.
     Columns: `group`, `laps` (laps counted) and `gap_seconds` (unrounded).
     """
-    return _gap_by_group(engine, "fastest_lap", "time_millis", "laps")
+    return _gap_by_group(engine, "fastest_lap", "time_millis", "laps", through_round)
 
 
 # ---------------------------------------------------------------------------
@@ -469,7 +494,7 @@ POINTS_LOST_SELECT = """
             AS points_lost_per_entry"""
 
 
-def _reliability_by_group(engine: sqlalchemy.Engine, select: str) -> pd.DataFrame:
+def _reliability_by_group(engine: sqlalchemy.Engine, select: str, through_round: int | None = None) -> pd.DataFrame:
     """Aggregate every 2026 entry (a start or a DNS) by group.
 
     `select` is a trusted SQL fragment of aggregates over `entry`, which has
@@ -489,14 +514,15 @@ def _reliability_by_group(engine: sqlalchemy.Engine, select: str) -> pd.DataFram
             JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
             JOIN "race" r ON r."id" = rr."race_id"
             LEFT JOIN curve c ON c.grid = rr."grid_position_number"
-            WHERE r."year" = 2026 AND rr."position_text" NOT IN {_NOT_AN_ENTRY}
+            WHERE r."year" = 2026 AND {THROUGH_ROUND}
+              AND rr."position_text" NOT IN {_NOT_AN_ENTRY}
         )
         SELECT "group", {select}
         FROM entry GROUP BY "group" ORDER BY {_group_order()}
-    """, {"first_year": 2026})
+    """, {"first_year": 2026, "through_round": through_round})
 
 
-def reliability_rates(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def reliability_rates(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Mechanical failure rate and incident rate per comparison group, 2026 so far.
 
     One row per group: `haas`, `close_rivals`, `midfield` (the close rivals
@@ -507,10 +533,10 @@ def reliability_rates(engine: sqlalchemy.Engine) -> pd.DataFrame:
     `reason_retired` is Accident, Collision, Collision damage or Car damaged)
     and `incident_rate`. Rates are unrounded fractions of entries.
     """
-    return _reliability_by_group(engine, RELIABILITY_RATES_SELECT)
+    return _reliability_by_group(engine, RELIABILITY_RATES_SELECT, through_round)
 
 
-def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def points_lost_to_failures(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Estimated Grand Prix points lost to mechanical failures, per entry.
 
     One row per group, same groups and order as `reliability_rates`. Columns:
@@ -520,7 +546,7 @@ def points_lost_to_failures(engine: sqlalchemy.Engine) -> pd.DataFrame:
     (`points_lost` divided by `entries`, unrounded). The grid-slot curve is
     the one in `expected_points_by_grid` built from 2026 alone.
     """
-    return _reliability_by_group(engine, POINTS_LOST_SELECT)
+    return _reliability_by_group(engine, POINTS_LOST_SELECT, through_round)
 
 
 # ---- Screen 3: pit lane (Issue #20) ----------------------------------------
@@ -533,7 +559,7 @@ def _season_mean(by_race: pd.DataFrame) -> pd.DataFrame:
             .reset_index())
 
 
-def pit_stop_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def pit_stop_gap_by_race(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Haas's per-stop gap in each 2026 race so far, against each comparison group.
 
     One row per race and comparison group (`close_rivals`, `midfield`,
@@ -563,19 +589,19 @@ def pit_stop_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
         JOIN "race" r ON r."id" = h."race_id"
         WHERE h."group" = 'haas'
         ORDER BY r."round", {_group_order('g."group"')}
-    """)
+    """, {"through_round": through_round})
 
 
-def pit_stop_gap_season(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def pit_stop_gap_season(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """The season mean of `pit_stop_gap_by_race`, one row per comparison group.
 
     Columns: `group` (`close_rivals`, `midfield`, `top_four`), `races` (races
     in the mean) and `gap_seconds` (mean of the per-race gaps, unrounded).
     """
-    return _season_mean(pit_stop_gap_by_race(engine))
+    return _season_mean(pit_stop_gap_by_race(engine, through_round))
 
 
-def pit_time_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def pit_time_gap_by_race(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Haas's pit-lane time gap per classified car in each 2026 race so far.
 
     One row per race and comparison group (`close_rivals`, `midfield`,
@@ -612,19 +638,19 @@ def pit_time_gap_by_race(engine: sqlalchemy.Engine) -> pd.DataFrame:
         JOIN "race" r ON r."id" = h."race_id"
         WHERE h."group" = 'haas'
         ORDER BY r."round", {_group_order('g."group"')}
-    """)
+    """, {"through_round": through_round})
 
 
-def pit_time_gap_season(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def pit_time_gap_season(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """The season mean of `pit_time_gap_by_race`, one row per comparison group.
 
     Columns: `group` (`close_rivals`, `midfield`, `top_four`), `races` (races
     in the mean) and `gap_seconds` (mean of the per-race gaps, unrounded).
     """
-    return _season_mean(pit_time_gap_by_race(engine))
+    return _season_mean(pit_time_gap_by_race(engine, through_round))
 
 
-def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
+def stops_per_classified_car(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Pit stops per classified start, 2026 so far, one row per group.
 
     Groups `haas`, `close_rivals`, `midfield`, `top_four`, in that order.
@@ -654,7 +680,7 @@ def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
         FROM cars c
         LEFT JOIN stops s ON s."race_id" = c."race_id" AND s."driver_id" = c."driver_id"
         GROUP BY c."group" ORDER BY {_group_order('c."group"')}
-    """)
+    """, {"through_round": through_round})
 
 
 def climbs(engine: sqlalchemy.Engine) -> pd.DataFrame:
