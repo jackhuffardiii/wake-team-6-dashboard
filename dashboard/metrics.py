@@ -724,3 +724,43 @@ def climbs(engine: sqlalchemy.Engine) -> pd.DataFrame:
               AND m."position_number" >= 7)
         ORDER BY p.from_year, climb
     """)
+
+
+def climb_ranks(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Season rank on the five measures for every climb season (screen 4).
+
+    One row per climb, season in its window (a two-season climb includes the
+    middle year) and measure, as spec.md defines the season measures. Rank is
+    among all teams that season, 1 = best; tied teams share the better rank.
+
+    Columns: `team_id`, `climb`, `from_year`, `to_year`, `year`,
+    `constructor_id`, `measure` (`q1_gap`, `avg_finish`, `finishing_rate`,
+    `mechanical_rate` or `pit_stops`), `rank`.
+    """
+    raise NotImplementedError("Issue #22")
+
+
+def climb_changes(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Change in rank for each climb and measure (screen 4).
+
+    One row per climb and measure. `change` is `from_rank` minus `to_rank`, so
+    positive is an improvement. `changed_most` marks the largest improvement
+    among the four causes, every tied one; `avg_finish` is never marked.
+
+    Columns: `team_id`, `climb`, `from_year`, `to_year`, `measure`,
+    `from_rank`, `to_rank`, `change`, `changed_most`.
+    """
+    raise NotImplementedError("Issue #22")
+
+
+def climb_improved_first(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """What improved first in the two-season climbs (screen 4).
+
+    One row per two-season climb and measure, from the last season at 7th or
+    lower to the middle year. `improved_first` marks the largest improvement
+    among the four causes; none is marked if none improved.
+
+    Columns: `team_id`, `climb`, `from_year`, `to_year`, `middle_year`,
+    `measure`, `from_rank`, `middle_rank`, `change`, `improved_first`.
+    """
+    raise NotImplementedError("Issue #22")
