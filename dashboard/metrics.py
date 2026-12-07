@@ -655,3 +655,19 @@ def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
         LEFT JOIN stops s ON s."race_id" = c."race_id" AND s."driver_id" = c."driver_id"
         GROUP BY c."group" ORDER BY {_group_order('c."group"')}
     """)
+
+
+def climbs(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Climbs from 7th or lower to 5th or higher, 2006 to 2025 (screen 4).
+
+    One row per climb, as spec.md defines it: from the last season at 7th or
+    lower to the first season at 5th or higher, at most two seasons later.
+    A renamed team is one team, linked through `constructor_chronology`, and
+    standings rows without a `position_number` are ignored.
+
+    Columns: `team_id` (the constructor the team is today), `climb` (the name
+    it raced under, or "X to Y" if it changed between the two seasons),
+    `from_year`, `to_year`, `from_constructor_id`, `to_constructor_id`,
+    `from_position`, `to_position`.
+    """
+    raise NotImplementedError("Issue #21")
