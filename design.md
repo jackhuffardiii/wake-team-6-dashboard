@@ -22,7 +22,7 @@ midfield (everyone outside the top four except Haas), top four.
 | 2 | Which gap costs Haas the most, and how wide the front is | Bars from a zero line: starting position, race pace and everything else, finishing; one chart against the close rivals, one against the midfield. The top-four gap, the range note and the front-to-close-rivals line sit beside it as text | Shows which part to fix first in five seconds; costs run right of zero, gains left | (screen 1 tiles) |
 | 3 | Share of entries ending in a mechanical failure | Percent bars, four groups, Haas highlighted; incident rate in a small table beneath | Shares compared across groups | Screen 2: mechanical failure rate (vs close rivals) · points lost per entry (vs close rivals) · incident rate (vs close rivals) |
 | 4 | Points lost to mechanical failures per entry | Ranked bars, four groups, Haas highlighted, labelled an estimate | Items ranked by size | (screen 2 tiles) |
-| 5 | Median pit-stop gap, race by race | A line of the per-race gap to the close rivals, rounds 1 to 12 | Change over time; the season means against all three groups are the tiles | Screen 3: per-stop gap vs close rivals · vs midfield · vs top four · stops per classified car (vs close rivals) |
+| 5 | Median pit-stop gap, race by race | A line of the per-race gap to the close rivals, rounds 1 to 12, then a table of the per-race gap to each of the three groups with its season mean | Change over time for the main comparison; the table gives every race against every group (AC-11) without three lines crossing, and the season means are also the tiles | Screen 3: per-stop gap vs close rivals · vs midfield · vs top four · stops per classified car (vs close rivals) |
 | 6 | Pit-lane time per race and stops per car | Ranked bars of stops per classified car, four groups; a table of the per-race pit-lane time gap against each group | The per-race gap swings with strategy, so a table shows it without a misleading trend | (screen 3 tiles) |
 | 7 | Which teams climbed from 7th or lower to 5th or higher | A table of the twelve climbs: team, seasons, position from and to | Exact values to look up | Screen 4: climbs found · climbs where Q1 gap changed most · Haas's own climb, Q1 rank from and to |
 | 8 | What changed most, and what improved first | Ranked bars counting the climbs where each cause changed most (ties count for each tied cause), then a table of each climb's rank changes with the middle-year column | The count gives the pattern in five seconds; the table keeps every climb | (screen 4 tiles) |
@@ -107,8 +107,10 @@ Through round  [====|] 12   | and slower than every group's.
                             |  s  |      .     .
                             |     |  .  / \ ./ \  .--.        line: per-race gap to close rivals
                             |   0 |-/--------------------    rounds 1 to 12
+                            |  Table: per-stop gap per race vs close rivals, midfield and
+                            |  top four, rounds 1 to 12, with the season mean
                             |  Note: pit-lane time includes driving through the lane.
-                            |  Framed question 5 · line
+                            |  Framed question 5 · line + table
                             |
                             | -- Haas stops about as often as its rivals --------------------
                             |  Top four   ####### 1.76
