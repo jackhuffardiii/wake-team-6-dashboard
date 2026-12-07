@@ -78,10 +78,33 @@ def _shaded_cells(d: dict[str, pd.DataFrame]) -> list[tuple[int, str]]:
     return cells
 
 
+ALL_CLIMBS = "All climbs"
+
+
+def _climb_label(name: str, from_year: int, to_year: int) -> str:
+    """"Haas 2017-18": the team, then the seasons the climb runs between."""
+    return f"{name} {from_year}-{str(to_year)[-2:]}"
+
+
+def _climb_filter(climbs: pd.DataFrame) -> pd.DataFrame:
+    """The sidebar's "Climb" dropdown (spec AC-19): every climb, or one of them.
+
+    Returns the climbs the table shows. The patterns above the table (the
+    takeaway, headline numbers and bars) stay on all climbs, because one climb
+    alone can't show which cause climbing teams improved most.
+    """
+    labels = [_climb_label(c.climb, c.from_year, c.to_year) for c in climbs.itertuples()]
+    choice = st.sidebar.selectbox("Climb", [ALL_CLIMBS] + labels, index=0, key="climb")
+    if choice == ALL_CLIMBS:
+        return climbs
+    return climbs[[label == choice for label in labels]].reset_index(drop=True)
+
+
 def screen_climbed() -> None:
     d = load_screen_4()
     climbs, changes = d["climbs"], d["changes"]
     total = len(climbs)
+    shown = _climb_filter(climbs)
 
     # Climbs where each cause changed most; a tie counts for each tied cause.
     counts = changes[changes["changed_most"]]["measure"].value_counts()
@@ -125,11 +148,20 @@ def screen_climbed() -> None:
     st.caption(f"Ties count for each tied cause. {number.capitalize()} climbs show patterns, not a "
                "formula; 2026 brought a major rules reset.")
 
-    charts.headline(f"The {number} climbs, rank by rank",
+    if len(shown) == total:
+        title = f"The {number} climbs, rank by rank"
+    else:
+        one = shown.iloc[0]
+        moved = _climb_rows(changes, one["team_id"], one["from_year"]).set_index("measure")
+        most = " and ".join(MEASURE_NAMES[m] for m in CAUSES if moved.loc[m, "changed_most"])
+        label = _climb_label(one["climb"], one["from_year"], one["to_year"])
+        title = f"{label}: {most} changed most" if most else f"{label}: no cause improved"
+    charts.headline(title,
                     "Season rank at the start and end of each climb (1 = best). Middle year: what "
                     "improved first in the two-season climbs. Shaded: the cause that changed most. "
                     "Solid blue row: Haas.")
-    table = _table(d)
-    is_haas = (d["climbs"]["team_id"] == HAAS[0]) & (d["climbs"]["from_year"] == HAAS[1])
+    view = {**d, "climbs": shown}
+    table = _table(view)
+    is_haas = (shown["team_id"] == HAAS[0]) & (shown["from_year"] == HAAS[1])
     charts.highlight_table(table, rows=[i for i, haas_row in enumerate(is_haas) if haas_row],
-                           cells=_shaded_cells(d), widths=COLUMN_WIDTHS)
+                           cells=_shaded_cells(view), widths=COLUMN_WIDTHS)
