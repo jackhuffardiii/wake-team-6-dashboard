@@ -37,11 +37,13 @@ def _climb_rows(df: pd.DataFrame, team_id: str, from_year: int) -> pd.DataFrame:
 
 def _middle_year(first: pd.DataFrame) -> str:
     """"Q1 gap (9th to 6th in 2017)", or a dash for a one-season climb."""
+    if first.empty:  # one-season climbs have no middle year
+        return "—"
     marked = first[first["improved_first"]]
     return " and ".join(
         f"{MEASURE_NAMES[r.measure]} ({charts.ordinal(r.from_rank)} to "
         f"{charts.ordinal(r.middle_rank)} in {r.middle_year})"
-        for r in marked.itertuples()) or "—"
+        for r in marked.itertuples()) or "No cause improved"
 
 
 def _table(d: dict[str, pd.DataFrame]) -> pd.DataFrame:

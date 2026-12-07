@@ -20,6 +20,7 @@ What the tests expect the screen to look like (design.md, screen 4):
 import ast
 import re
 
+import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
@@ -249,3 +250,12 @@ def test_ac15_screen_4_figures_come_from_cached_loaders():
             if isinstance(fn, ast.FunctionDef) and _is_cached_ten_minutes(fn):
                 cached |= {c.split(".")[-1] for c in _calls(fn)}
     assert wanted <= cached, f"screen 4 has no cached loader for: {sorted(wanted - cached)}"
+
+
+def test_ac21_middle_year_says_when_no_cause_improved():
+    """spec.md: "if none improved, the screen says so". No climb in today's data
+    is like this, so the cell is built from made-up rows."""
+    from views.screen_climbed import _middle_year
+    none_improved = pd.DataFrame({"measure": CAUSES, "improved_first": False})
+    assert _middle_year(none_improved) == "No cause improved"
+    assert _middle_year(none_improved.iloc[0:0]) == "—"  # a one-season climb has no middle year
