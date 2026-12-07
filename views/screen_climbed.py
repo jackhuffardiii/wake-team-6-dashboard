@@ -87,14 +87,14 @@ def screen_climbed() -> None:
                     "takes at most two seasons; each cause is ranked among all teams that season.")
     charts.kpi_row([
         {"label": "Climbs found", "value": total, "kind": "count",
-         "delta_text": f"since {climbs['from_year'].min()}", "delta_color": "off"},
+         "delta_text": f"since {climbs['from_year'].min()}", "delta_color": "off", "delta_arrow": "off"},
         {"label": f"{leader_name} led", "value": f"{counts[leader]} of {total}", "kind": "text",
-         "delta_text": f"vs {counts[runner_up]} {MEASURE_NAMES[runner_up].lower()}", "delta_color": "off"},
+         "delta_text": f"vs {counts[runner_up]} {MEASURE_NAMES[runner_up].lower()}", "delta_color": "off", "delta_arrow": "off"},
         {"label": f"Haas {haas_years}",
          "value": f"Q1 rank {charts.ordinal(haas_q1['from_rank'])} → {charts.ordinal(haas_q1['to_rank'])}",
          "kind": "text",
          "delta_text": (f"climb {charts.ordinal(haas['from_position'])} → "
-                        f"{charts.ordinal(haas['to_position'])}"), "delta_color": "off"},
+                        f"{charts.ordinal(haas['to_position'])}"), "delta_color": "off", "delta_arrow": "off"},
     ])
 
     subject = "One-lap speed" if leader == "q1_gap" else leader_name

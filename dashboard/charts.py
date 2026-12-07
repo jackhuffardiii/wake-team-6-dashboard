@@ -83,7 +83,8 @@ def kpi_row(tiles: list[dict]) -> None:
         # "text" is a value already written out, such as "8 of 12".
         value = tile["value"] if tile["kind"] == "text" else fmt(tile["value"], tile["kind"])
         column.metric(tile["label"], value, delta,
-                      delta_color=tile.get("delta_color", "normal"))
+                      delta_color=tile.get("delta_color", "normal"),
+                      delta_arrow=tile.get("delta_arrow", "auto"))
 
 
 def ranked_bar(
