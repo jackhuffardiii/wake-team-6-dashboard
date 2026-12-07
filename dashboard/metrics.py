@@ -655,3 +655,72 @@ def stops_per_classified_car(engine: sqlalchemy.Engine) -> pd.DataFrame:
         LEFT JOIN stops s ON s."race_id" = c."race_id" AND s."driver_id" = c."driver_id"
         GROUP BY c."group" ORDER BY {_group_order('c."group"')}
     """)
+
+
+def climbs(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Climbs from 7th or lower to 5th or higher, 2006 to 2025 (screen 4).
+
+    One row per climb, as spec.md defines it: from the last season at 7th or
+    lower to the first season at 5th or higher, at most two seasons later.
+    A renamed team is one team, linked through `constructor_chronology`, and
+    standings rows without a `position_number` are ignored.
+
+    Columns: `team_id` (the constructor the team is today), `climb` (the name
+    it raced under, or "X to Y" if it changed between the two seasons),
+    `from_year`, `to_year`, `from_constructor_id`, `to_constructor_id`,
+    `from_position`, `to_position`.
+    """
+    return read_sql(engine, """
+        WITH today AS (  -- the name each rename chain ends on
+            SELECT DISTINCT ON ("constructor_id")
+                   "constructor_id", "other_constructor_id" AS team_id
+            FROM "constructor_chronology"
+            ORDER BY "constructor_id", "year_from" DESC
+        ),
+        links AS (  -- the same chain is listed once per name, hence DISTINCT
+            SELECT DISTINCT l."other_constructor_id", l."year_from", l."year_to", t.team_id
+            FROM "constructor_chronology" l
+            JOIN today t ON t."constructor_id" = l."constructor_id"
+        ),
+        seasons AS (
+            SELECT COALESCE(l.team_id, s."constructor_id") AS team_id,
+                   s."year", s."constructor_id", s."position_number"
+            FROM "season_constructor_standing" s
+            LEFT JOIN links l
+              ON l."other_constructor_id" = s."constructor_id"
+             AND s."year" >= l."year_from"
+             AND (l."year_to" IS NULL OR s."year" <= l."year_to")
+            WHERE s."year" BETWEEN 2006 AND 2025
+              AND s."position_number" IS NOT NULL
+        ),
+        pairs AS (  -- each season at 7th or lower with its first top-five season
+            SELECT DISTINCT ON (a.team_id, a."year")
+                   a.team_id, a."year" AS from_year, b."year" AS to_year,
+                   a."constructor_id" AS from_constructor_id,
+                   b."constructor_id" AS to_constructor_id,
+                   a."position_number" AS from_position,
+                   b."position_number" AS to_position
+            FROM seasons a
+            JOIN seasons b
+              ON b.team_id = a.team_id
+             AND b."year" BETWEEN a."year" + 1 AND a."year" + 2
+             AND b."position_number" <= 5
+            WHERE a."position_number" >= 7
+            ORDER BY a.team_id, a."year", b."year"
+        )
+        SELECT p.team_id,
+               CASE WHEN f."name" = t."name" THEN f."name"
+                    ELSE f."name" || ' to ' || t."name" END AS climb,
+               p.from_year, p.to_year, p.from_constructor_id, p.to_constructor_id,
+               p.from_position, p.to_position
+        FROM pairs p
+        JOIN "constructor" f ON f."id" = p.from_constructor_id
+        JOIN "constructor" t ON t."id" = p.to_constructor_id
+        -- Count a climb once, from the last season at 7th or lower.
+        WHERE NOT EXISTS (
+            SELECT 1 FROM seasons m
+            WHERE m.team_id = p.team_id
+              AND m."year" > p.from_year AND m."year" < p.to_year
+              AND m."position_number" >= 7)
+        ORDER BY p.from_year, climb
+    """)
