@@ -8,7 +8,7 @@ never through the functions the screen calls.
 
 What the tests expect the screen to look like (design.md, screen 4):
   * a headline saying Q1 gap changed most in 8 of 12 climbs;
-  * three tiles: "Climbs found", "Q1 gap led", "Haas 2017-18";
+  * three tiles: "Climbs found", "Q1 gap led", "Haas 2017-18 Q1 rank";
   * one count bar chart labelled "Q1 gap", "Finishing rate", "Pit stops" and
     "Mechanical failure rate";
   * one table, a row per climb, with the columns "Team", "Seasons"
@@ -35,6 +35,8 @@ LABELS = {"q1_gap": "Q1 gap", "avg_finish": "Average finishing position",
           "finishing_rate": "Finishing rate", "mechanical_rate": "Mechanical failure rate",
           "pit_stops": "Pit stops"}
 CAUSE_LABELS = [LABELS[c] for c in CAUSES]
+COLUMNS = {"q1_gap": "Q1 gap", "avg_finish": "Avg finish", "finishing_rate": "Finish rate",
+           "mechanical_rate": "Failures", "pit_stops": "Pit stops"}
 
 
 @pytest.fixture(scope="module")
@@ -183,7 +185,7 @@ def test_ac15_table_rank_changes_reconcile_to_race_data_rebuild(screen, engine):
         for measure in MEASURES:
             expected = (_independent_rank(engine, climb, a, a, measure),
                         _independent_rank(engine, climb, b, a, measure))
-            assert _numbers(rows[(climb, a, b)][LABELS[measure]]) == expected, (climb, a, measure)
+            assert _numbers(rows[(climb, a, b)][COLUMNS[measure]]) == expected, (climb, a, measure)
 
 
 def test_ac18_table_marks_the_cause_that_changed_most(screen):

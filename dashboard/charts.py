@@ -24,6 +24,7 @@ import streamlit as st
 ACCENT = "#1F5FA8"
 NEUTRAL = "#B4BAC1"
 NEGATIVE = "#B23B3B"
+ACCENT_TINT = "#BCD3EE"  # a light accent, for shading single table cells
 TEXT = "#1F2933"
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
@@ -168,6 +169,32 @@ def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> 
     fig.update_xaxes(title=None, showgrid=False)
     fig.update_yaxes(title=None, tickformat=d3, gridcolor="#ECEEF1")
     return _house(fig, height=320)
+
+
+def narrow_margins() -> None:
+    """Narrower side margins, for a screen whose table needs the width."""
+    st.html("<style>.stMainBlockContainer {padding-left: 2rem; padding-right: 2rem}</style>")
+
+
+def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, str]],
+                    widths: dict[str, int]) -> None:
+    """A table of exact values with some of it picked out.
+
+    rows (positions) are the subject's own: filled with the accent color.
+    cells (row position, column) are shaded in the light accent, also inside
+    a filled row. widths are in pixels. Every row shows, without scrolling.
+    """
+    def styles(data: pd.DataFrame) -> pd.DataFrame:
+        out = pd.DataFrame("", index=data.index, columns=data.columns)
+        for row in rows:
+            out.iloc[row] = f"background-color: {ACCENT}; color: white"
+        for row, column in cells:
+            out.loc[data.index[row], column] = f"background-color: {ACCENT_TINT}; color: {TEXT}"
+        return out
+
+    st.dataframe(df.style.apply(styles, axis=None), hide_index=True, width="stretch",
+                 height=35 * (len(df) + 1) + 3,
+                 column_config={name: st.column_config.Column(width=w) for name, w in widths.items()})
 
 
 def show(fig: go.Figure) -> None:
