@@ -1,4 +1,4 @@
-"""Screens 2 to 4: placeholders until their own tasks land."""
+"""Screens 2 and 3: placeholders until their own tasks land."""
 
 import streamlit as st
 
@@ -14,7 +14,3 @@ def screen_reliability() -> None:
 
 def screen_pit_lane() -> None:
     _coming("Pit lane", "design.md, screen 3")
-
-
-def screen_climbed() -> None:
-    _coming("How teams climbed", "design.md, screen 4")

@@ -45,6 +45,13 @@ def fmt(value, kind: str) -> str:
     return _PY[_kind(kind, float(value))].format(float(value))
 
 
+def ordinal(n: int) -> str:
+    """A position or rank in words: 1st, 2nd, 3rd, 11th."""
+    n = int(n)
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
 def headline(takeaway: str, note: str = "") -> None:
     """A section's headline: the takeaway as a sentence, then what it measures.
 
@@ -73,7 +80,9 @@ def kpi_row(tiles: list[dict]) -> None:
             if tile.get("versus"):
                 delta += f" {tile['versus']}"
         # "inverse" turns a rise red: for a cost or a deficit, where up is bad.
-        column.metric(tile["label"], fmt(tile["value"], tile["kind"]), delta,
+        # "text" is a value already written out, such as "8 of 12".
+        value = tile["value"] if tile["kind"] == "text" else fmt(tile["value"], tile["kind"])
+        column.metric(tile["label"], value, delta,
                       delta_color=tile.get("delta_color", "normal"))
 
 
