@@ -43,11 +43,6 @@ def load_screen_1() -> dict[str, pd.DataFrame]:
     }
 
 
-def _ordinal(n: int) -> str:
-    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
-
-
 def _two_places(x: float) -> str:
     return f"{round(float(x), 2) + 0.0:.2f}"  # "+ 0.0" turns -0.00 into 0.00
 
@@ -94,7 +89,7 @@ def screen_points() -> None:
          "delta_text": "largest part", "delta_color": "inverse"},
         {"label": "Q1 gap to fastest", "value": q1["haas"], "kind": "seconds",
          "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "inverse"},
-        {"label": f"Standings, {_ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
+        {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
          "delta": standings[sixth_id] - standings["haas"],
          "versus": f"pts behind 6th ({names[sixth_id]})", "delta_color": "inverse"},
     ])
@@ -132,7 +127,7 @@ def screen_points() -> None:
     behind = ", ".join(f"{int(r.year)} ({_two_places(r.gap)})" for r in wider.itertuples())
     st.caption(
         f"The top four score {_two_places(now['gap'])} times a team in 5th to 8th: the "
-        f"{_ordinal(int(now['rank']))} widest gap of {len(front)} seasons since {int(front['year'].min())}"
+        f"{charts.ordinal(int(now['rank']))} widest gap of {len(front)} seasons since {int(front['year'].min())}"
         + (f", behind {behind}." if behind else ".")
     )
 

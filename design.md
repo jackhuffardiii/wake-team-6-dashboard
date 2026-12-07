@@ -126,8 +126,8 @@ Through round  [====|] 12   | and slower than every group's.
 SIDEBAR                     | In 8 of 12 climbs from 7th or lower to 5th or higher, the Q1 gap
 Climb  [All climbs  v]      | improved most, Haas's own 2017-18 climb included.
                             |
-                            | [Climbs found   ] [Q1 gap led     ] [Haas 2017-18    ]
-                            | [12             ] [8 of 12        ] [Q1 rank 9th->4th]
+                            | [Climbs found   ] [Q1 gap led     ] [Haas 17-18 Q1 rk]
+                            | [12             ] [8 of 12        ] [9th->4th        ]
                             | [since 2006     ] [vs 3 finishing ] [climb 8th->5th  ]
                             |
                             | -- One-lap speed is what climbing teams improved most --------
