@@ -724,3 +724,156 @@ def climbs(engine: sqlalchemy.Engine) -> pd.DataFrame:
               AND m."position_number" >= 7)
         ORDER BY p.from_year, climb
     """)
+
+
+# The four causes of a climb. `avg_finish` is the result, so it is ranked and
+# shown but never marked.
+_CAUSES = ["q1_gap", "finishing_rate", "mechanical_rate", "pit_stops"]
+_MEASURES = ["q1_gap", "avg_finish", "finishing_rate", "mechanical_rate", "pit_stops"]
+_CLIMB_KEYS = ["team_id", "climb", "from_year", "to_year"]
+
+
+def _season_ranks(engine: sqlalchemy.Engine, years: list[int]) -> pd.DataFrame:
+    """Every team's rank on each season measure: `year`, `constructor_id`, `measure`, `rank`."""
+    return read_sql(engine, f"""
+        WITH races AS (SELECT "id", "year" FROM "race" WHERE "year" = ANY(:years)),
+        q1 AS (  -- percent behind the fastest Q1 lap of the same race
+            SELECT ra."year", q."constructor_id", q."q1_millis"::float8 AS ms,
+                   MIN(q."q1_millis") OVER (PARTITION BY q."race_id")::float8 AS best_ms
+            FROM "qualifying_result" q JOIN races ra ON ra."id" = q."race_id"
+            WHERE q."q1_millis" IS NOT NULL
+        ),
+        results AS (
+            SELECT ra."year", rr."constructor_id", rr."position_number",
+                   rr."position_text" NOT IN {_NOT_A_START} AS started,
+                   rr."position_number" IS NULL AND rr."reason_retired" IS NOT NULL
+                       AND rr."reason_retired" NOT IN {_INCIDENT_REASONS} AS mechanical
+            FROM "race_result" rr JOIN races ra ON ra."id" = rr."race_id"
+            WHERE rr."position_text" NOT IN {_NOT_AN_ENTRY}
+        ),
+        stops AS (
+            SELECT ra."year", ps."race_id", ps."constructor_id", ps."time_millis"::float8 AS ms
+            FROM "pit_stop" ps JOIN races ra ON ra."id" = ps."race_id"
+            WHERE ps."time_millis" IS NOT NULL
+        ),
+        field_stop AS (
+            SELECT "race_id", percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) AS median_ms
+            FROM stops GROUP BY "race_id"
+        ),
+        team_stop AS (
+            SELECT "year", "race_id", "constructor_id",
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) AS median_ms
+            FROM stops GROUP BY "year", "race_id", "constructor_id"
+        ),
+        measures AS (
+            SELECT "year", "constructor_id", 'q1_gap' AS measure,
+                   AVG((ms - best_ms) / best_ms * 100) AS value
+            FROM q1 GROUP BY "year", "constructor_id"
+            UNION ALL
+            SELECT "year", "constructor_id", 'avg_finish',
+                   AVG("position_number") FILTER (WHERE started)::float8
+            FROM results GROUP BY "year", "constructor_id"
+            UNION ALL
+            SELECT "year", "constructor_id", 'finishing_rate',
+                   COUNT("position_number") FILTER (WHERE started)::float8
+                       / NULLIF(COUNT(*) FILTER (WHERE started), 0)
+            FROM results GROUP BY "year", "constructor_id"
+            UNION ALL
+            SELECT "year", "constructor_id", 'mechanical_rate',
+                   AVG(mechanical::int)::float8
+            FROM results GROUP BY "year", "constructor_id"
+            UNION ALL
+            SELECT t."year", t."constructor_id", 'pit_stops',
+                   AVG(t.median_ms - f.median_ms)
+            FROM team_stop t JOIN field_stop f ON f."race_id" = t."race_id"
+            GROUP BY t."year", t."constructor_id"
+        )
+        SELECT "year", "constructor_id", measure,
+               RANK() OVER (
+                   PARTITION BY "year", measure
+                   -- Only a higher finishing rate is better; the rest are better low.
+                   -- Rounding lets equal values tie despite float noise.
+                   ORDER BY ROUND((CASE WHEN measure = 'finishing_rate'
+                                        THEN -value ELSE value END)::numeric, 9)
+               )::int AS "rank"
+        FROM measures
+        WHERE value IS NOT NULL
+    """, {"years": years})
+
+
+def climb_ranks(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Season rank on the five measures for every climb season (screen 4).
+
+    One row per climb, season in its window (a two-season climb includes the
+    middle year) and measure, as spec.md defines the season measures. Rank is
+    among all teams that season, 1 = best; tied teams share the better rank.
+
+    Columns: `team_id`, `climb`, `from_year`, `to_year`, `year`,
+    `constructor_id`, `measure` (`q1_gap`, `avg_finish`, `finishing_rate`,
+    `mechanical_rate` or `pit_stops`), `rank`.
+    """
+    windows = climbs(engine)
+    windows["year"] = [list(range(a, b + 1))
+                       for a, b in zip(windows["from_year"], windows["to_year"])]
+    seasons = windows.explode("year").astype({"year": int})
+    # A renamed team raced under the new name only in the last season of its window.
+    seasons["constructor_id"] = seasons["from_constructor_id"].where(
+        seasons["year"] < seasons["to_year"], seasons["to_constructor_id"])
+    ranks = _season_ranks(engine, sorted(set(seasons["year"].tolist())))
+    out = seasons.merge(ranks, on=["year", "constructor_id"])
+    return out[_CLIMB_KEYS + ["year", "constructor_id", "measure", "rank"]].reset_index(drop=True)
+
+
+def _rank_change(ranks: pd.DataFrame, end_year: pd.Series, end_name: str,
+                 mark_name: str) -> pd.DataFrame:
+    """Rank in `from_year` against rank in `end_year`, marking the best cause(s).
+
+    `change` is positive for an improvement. Every cause tied for the largest
+    improvement is marked; nothing is marked if no cause improved.
+    """
+    keys = _CLIMB_KEYS + ["measure"]
+    start = ranks[ranks["year"] == ranks["from_year"]]
+    end = ranks[ranks["year"] == end_year]
+    out = start[keys + ["rank"]].rename(columns={"rank": "from_rank"}).merge(
+        end[keys + ["rank"]].rename(columns={"rank": end_name}), on=keys)
+    out["change"] = out["from_rank"] - out[end_name]
+    is_cause = out["measure"].isin(_CAUSES)
+    best = (out["change"].where(is_cause)
+            .groupby([out[k] for k in _CLIMB_KEYS]).transform("max"))
+    out[mark_name] = is_cause & (out["change"] == best) & (best > 0)
+    # Climbs in date order, measures in the order screen 4 lists them.
+    order = out["measure"].map(_MEASURES.index)
+    return (out.assign(_order=order).sort_values(["from_year", "climb", "_order"])
+            .drop(columns="_order").reset_index(drop=True))
+
+
+def climb_changes(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """Change in rank for each climb and measure (screen 4).
+
+    One row per climb and measure. `change` is `from_rank` minus `to_rank`, so
+    positive is an improvement. `changed_most` marks the largest improvement
+    among the four causes, every tied one; `avg_finish` is never marked.
+
+    Columns: `team_id`, `climb`, `from_year`, `to_year`, `measure`,
+    `from_rank`, `to_rank`, `change`, `changed_most`.
+    """
+    ranks = climb_ranks(engine)
+    return _rank_change(ranks, ranks["to_year"], "to_rank", "changed_most")
+
+
+def climb_improved_first(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """What improved first in the two-season climbs (screen 4).
+
+    One row per two-season climb and measure, from the last season at 7th or
+    lower to the middle year. `improved_first` marks the largest improvement
+    among the four causes; none is marked if none improved.
+
+    Columns: `team_id`, `climb`, `from_year`, `to_year`, `middle_year`,
+    `measure`, `from_rank`, `middle_rank`, `change`, `improved_first`.
+    """
+    ranks = climb_ranks(engine)
+    two_season = ranks[ranks["to_year"] - ranks["from_year"] == 2]
+    middle_year = two_season["from_year"] + 1
+    out = _rank_change(two_season, middle_year, "middle_rank", "improved_first")
+    out.insert(len(_CLIMB_KEYS), "middle_year", out["from_year"] + 1)
+    return out
