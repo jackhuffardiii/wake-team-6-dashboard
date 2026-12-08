@@ -37,28 +37,50 @@ def screen_race_pace() -> None:
     charts.headline(
         f"Race pace {'gains' if close < 0 else 'costs'} Haas {worth} points per start "
         f"{'on' if close < 0 else 'against'} its close rivals",
-        f"Grand Prix points per start, 2026 through round {through_round}. Race pace and everything "
-        "else is a remainder: the gap minus starting position and finishing.")
+        f"Grand Prix points per start, 2026 through round {through_round}. Race pace here means the "
+        "points left over once starting position and finishing are accounted for. Each tile compares "
+        "Haas with its close rivals.")
+    # Differences of the numbers as shown (2.51 s and 1.90 s read as 0.61 s slower, not 0.60), so the
+    # screen adds up for a reader with a calculator (#29). Above zero: Haas slower, gains more.
+    lap_diff = round(lap.loc["haas", "gap_seconds"], 2) - round(lap.loc["close_rivals", "gap_seconds"], 2)
+    places_diff = round(places["haas"], 2) - round(places["close_rivals"], 2)
     charts.kpi_row([
-        {"label": "Race pace part", "value": close, "kind": "points",
-         "delta_text": "Haas ahead" if close < 0 else "Haas behind",
+        {"label": "Gained in the race" if close < 0 else "Lost in the race", "value": abs(close),
+         "kind": "points", "delta_text": "points per start",
          "delta_color": "off", "delta_arrow": "off"},
-        {"label": "Fastest race lap gap", "value": lap.loc["haas", "gap_seconds"], "kind": "seconds",
-         "delta": lap.loc["haas", "gap_seconds"] - lap.loc["close_rivals", "gap_seconds"],
-         "versus": "vs close rivals", "delta_color": "off"},
-        {"label": "Places gained", "value": places["haas"], "kind": "points",
-         "delta": places["haas"] - places["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
+        {"label": "Race lap gap", "value": lap.loc["haas", "gap_seconds"], "kind": "seconds",
+         "delta_text": f"{charts.fmt(abs(lap_diff), 'seconds')} {'slower' if lap_diff > 0 else 'quicker'}",
+         "delta_color": "off", "delta_arrow": "off"},
+        {"label": "Places gained a race", "value": places["haas"], "kind": "points",
+         "delta_text": f"{charts.fmt(abs(places_diff), 'points')} {'more' if places_diff >= 0 else 'fewer'}",
+         "delta_color": "off", "delta_arrow": "off"},
     ])
 
-    ahead = [f"the {GROUP_NAMES[g].lower()} ({charts.fmt(-v, 'points')})" for g, v in pace.items() if v < 0]
-    behind = [f"the {GROUP_NAMES[g].lower()} ({charts.fmt(v, 'points')})" for g, v in pace.items() if v >= 0]
-    charts.headline(("Haas is ahead of " + " and ".join(ahead) if ahead else "")
-                    + ("; " if ahead and behind else "")
-                    + ("Haas is behind " + " and ".join(behind) if behind else ""),
-                    "Below zero, Haas is ahead of the group.")
-    bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in pace.index], "part": pace.values})
-    charts.show(charts.split_bar(bars, "group", "part", highlight=""))
-    st.caption("A remainder: it holds whatever grid slot and finishing don't explain.")
+    # One quadrant chart, then the sentence that reads it (#29): why a slower car still gains.
+    slower, gains_more = lap_diff > 0, places_diff >= 0
+    charts.headline("Slower over a lap, but Haas makes up places in the race" if slower and gains_more
+                    else "How the race plays out for Haas",
+                    "Each dot is a group: its race lap gap to the fastest car across, places gained a race "
+                    "up. Dashed lines cross at the close rivals.")
+    quad = pd.DataFrame({"group": [GROUP_NAMES[g] for g in lap.index],
+                         "lap": lap["gap_seconds"].values, "places": [places[g] for g in lap.index]})
+    charts.show(charts.quadrant(
+        quad, "group", "lap", "places", x_kind="seconds", y_kind="points", reference="Close rivals",
+        x_title="Race lap gap to the fastest car (slower →)", y_title="Places gained a race (more ↑)",
+        corners={"top_left": "Quicker laps, gains more places", "top_right": "Slower laps, gains more places",
+                 "bottom_left": "Quicker laps, gains fewer places",
+                 "bottom_right": "Slower laps, gains fewer places"}))
+    st.caption("Cars that start further back have more cars to pass, so places gained favours teams at the "
+               "back of the grid, Haas included.")
+    worth = [f"{charts.fmt(abs(pace[g]), 'points')} points per start {'more' if pace[g] < 0 else 'less'} "
+             f"to Haas than to the {GROUP_NAMES[g].lower()}" for g in pace.index]
+    st.markdown(
+        f"Haas's fastest race laps are {charts.fmt(abs(lap_diff), 'seconds')} "
+        f"{'slower' if slower else 'quicker'} than its close rivals', "
+        f"{'yet' if slower and gains_more else 'and'} it gains {charts.fmt(places['haas'], 'points')} places "
+        f"a race, {charts.fmt(abs(places_diff), 'points')} {'more' if gains_more else 'fewer'} than they do. "
+        "Once starting position and finishing are set aside, the race is worth "
+        + " and ".join(worth) + ".")
 
     with st.expander("Lap gap, finishing position, places gained"):
         charts.timing_tower(pd.DataFrame({

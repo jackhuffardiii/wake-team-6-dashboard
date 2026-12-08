@@ -22,13 +22,14 @@ What the tests expect (design.md):
     and an annotation at the climb's row (y = its name) giving its cause;
   * screen 2: ranked bars of Q1 gap (four groups) and count bars labelled
     "Q1 gap", "Finishing rate", "Pit stops", "Mechanical failure rate";
-  * screen 3: ranked bars of the race pace part, labelled "Close rivals" and
-    "Midfield";
-  * screen 5: ranked bars of the per-stop gap labelled "Close rivals",
-    "Midfield", "Top four"; a line of the per-stop gap to the close rivals,
-    one point per race; inside an expander, a table with a "Group" column, a
-    "Pit-lane time per race gap" column and a "Stops per classified car"
-    column.
+  * screen 3: the race pace part against the close rivals and the midfield,
+    in one sentence under a quadrant chart (#29, approved by Simon Malone,
+    8 December 2026);
+  * screen 5: the per-stop gap season mean on three tiles, "Per stop vs close
+    rivals" and so on; inside an expander, a race-by-race table with a
+    "Round" column and a column per group ("vs close rivals"), and a table
+    with a "Group" column, a "Pit-lane time per race gap" column and a
+    "Stops per classified car" column (#29, approved by Simon Malone).
 """
 
 import re
@@ -45,7 +46,7 @@ from test_group_speed_pace_finishing import _by_group, _gap_rows
 from test_pit_lane import _expected_stop_gap
 from test_points_gap import _independent_split
 from test_reliability import _entries
-from test_screen_points import _bars, _block_with, _figures, _number, _table, _unpack
+from test_screen_points import _bars, _block_with, _figures, _number, _table, _tile, _unpack
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["points", "speed", "race-pace", "reliability", "pit-lane"]
@@ -311,27 +312,36 @@ def test_ac30_count_reconciles_to_race_data_rebuild(screens, independent_causes)
 # ---------------------------------------------------------------------------
 
 def test_screen_3_race_pace_part_against_close_rivals_and_midfield(screens):
-    bars = _chart_with(screens["race-pace"], {"Close rivals", "Midfield"})
-    assert {k: round(v, 2) for k, v in bars.items()} == {"Close rivals": -0.32, "Midfield": -0.20}
+    block = _block_with(screens["race-pace"], "0.32", "close rivals", "0.20", "midfield")
+    assert block, "a sentence should give the race pace part: 0.32 on the close rivals, 0.20 on the midfield"
 
 
 # ---------------------------------------------------------------------------
 # Screen 5: pit lane (AC-11 to AC-14, AC-26)
 # ---------------------------------------------------------------------------
 
+def _gap_tiles(app) -> dict:
+    return {NAMES[g]: _number(_tile(app, f"vs {NAMES[g].lower()}").value)
+            for g in ("close_rivals", "midfield", "top_four")}
+
+
 def test_ac11_screen_5_per_stop_gap_season_mean(screens):
-    bars = _chart_with(screens["pit-lane"], {"Close rivals", "Midfield", "Top four"})
-    assert {k: round(v, 2) for k, v in bars.items()} == {"Close rivals": 1.50, "Midfield": 1.30, "Top four": 1.88}
-    assert all(v > 0 for v in bars.values()), "Haas is slower than all three groups"
+    tiles = _gap_tiles(screens["pit-lane"])
+    assert tiles == {"Close rivals": 1.50, "Midfield": 1.30, "Top four": 1.88}
+    assert all(v > 0 for v in tiles.values()), "Haas is slower than all three groups"
 
 
-def test_ac11_screen_5_race_by_race_line_reconciles(engine, screens):
+def test_ac11_screen_5_race_by_race_squares_reconcile(engine, screens):
+    """One square per race and group since #29 (approved by Simon Malone): each
+    square's value is that race's per-stop gap."""
     want = _expected_stop_gap(engine)
-    want = want[want["group"] == "close_rivals"]
-    lines = [fig for fig in _figures(screens["pit-lane"])
-             if fig.data and fig.data[0].type == "scatter" and len(_pairs(fig.data[0].y)) == len(want)]
-    assert lines, f"no line on screen 5 with one point per race ({len(want)} races)"
-    assert _pairs(lines[0].data[0].y) == pytest.approx(list(want["gap"]), abs=1e-6)
+    trace = next(f.data[0] for f in _figures(screens["pit-lane"]) if f.data and f.data[0].type == "heatmap")
+    rows, rounds = list(trace.y), [int(r) for r in trace.x]
+    for gid in ("close_rivals", "midfield", "top_four"):
+        i = rows.index(f"vs {NAMES[gid].lower()}")
+        shown = dict(zip(rounds, trace.customdata[i]))
+        got = want[want["group"] == gid]
+        assert [shown[r] for r in got["round"]] == pytest.approx(list(got["gap"]), abs=1e-6), gid
 
 
 def test_ac12_and_ac26_screen_5_notes(screens):
@@ -364,9 +374,10 @@ def test_ac32_screen_2_follows_the_slider(engine):
 
 def test_ac32_screen_3_follows_the_slider(engine):
     split, *_ = _independent_split(engine, rnd=RND)
-    bars = _chart_with(_open("race-pace", RND), {"Close rivals", "Midfield"})
-    assert bars["Close rivals"] == pytest.approx(split["close_rivals"]["pace"], abs=1e-6)
-    assert bars["Midfield"] == pytest.approx(split["midfield"]["pace"], abs=1e-6)
+    app = _open("race-pace", RND)
+    close, mid = split["close_rivals"]["pace"], split["midfield"]["pace"]
+    assert _tile(app, "in the race").value == f"{abs(close):.2f}"
+    assert _block_with(app, f"{abs(close):.2f}", "close rivals", f"{abs(mid):.2f}", "midfield")
 
 
 def test_ac32_screen_4_follows_the_slider(engine):
@@ -374,13 +385,15 @@ def test_ac32_screen_4_follows_the_slider(engine):
     haas = e[e["g"] == "haas"]
     want = haas["mechanical"].mean()
     app = _open("reliability", RND)
-    found = [float(v) for fig in _figures(app) if fig.data
-             for y, v in zip(fig.data[0].y, _unpack(fig.data[0].x)) if str(y).startswith("Haas")]
+    # The failure rate is the across axis of screen 4's quadrant chart since #29
+    # (approved by Simon Malone); each dot's text names its group.
+    found = [float(v) for fig in _figures(app) if fig.data and fig.data[0].text is not None
+             for t, v in zip(fig.data[0].text, _unpack(fig.data[0].x)) if str(t).startswith("Haas")]
     assert any(v == pytest.approx(want, abs=1e-6) for v in found), f"Haas failure rate {want} not on screen 4: {found}"
 
 
 def test_ac32_screen_5_follows_the_slider(engine):
     want = _expected_stop_gap(engine, RND).groupby("group")["gap"].mean()
-    bars = _chart_with(_open("pit-lane", RND), {"Close rivals", "Midfield", "Top four"})
+    tiles = _gap_tiles(_open("pit-lane", RND))
     for gid in ("close_rivals", "midfield", "top_four"):
-        assert bars[NAMES[gid]] == pytest.approx(float(want[gid]), abs=1e-6), gid
+        assert tiles[NAMES[gid]] == pytest.approx(round(float(want[gid]), 2), abs=1e-9), gid

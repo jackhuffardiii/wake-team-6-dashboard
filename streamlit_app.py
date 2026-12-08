@@ -43,7 +43,7 @@ chosen = st.sidebar.slider(
     help="Every figure on this screen, and which teams sit in each group, "
          "is read from the 2026 results up to this round.")
 race = rounds.loc[chosen]
-st.sidebar.caption(f"After the {race['grand_prix']}, {pd.Timestamp(race['date']):%-d %B %Y}")
+st.sidebar.caption(f"After the {race['grand_prix']}, {pd.Timestamp(race['date']).day} {pd.Timestamp(race['date']):%B %Y}")  # %-d fails on Windows
 
 charts.checkered_strip()  # the banner at the top of every screen (design.md, Page)
 page.run()

@@ -12,11 +12,13 @@ What the tests expect:
     ("score -1.57 more", "only -0.57 of the -1.57 gap", "-0.01 s a lap off");
     a direction word carries the sign instead;
   * the starting position tile says "largest part" only when it is;
-  * bars that can run left of zero (screen 5) are drawn from a zero line;
-  * only Haas is filled Haas red: the close rivals bars on screens 3 and 5
-    are not;
+  * where Haas's stops beat a group's (screen 5, round 1), its tile says
+    "Haas faster" and the stop-time chart puts Haas below that group (the
+    gap bars that ran from a zero line went in #29, approved by Simon Malone);
+  * only Haas is filled Haas red on screen 5's stop-time chart (screen 3 has
+    no chart above the detail since #29);
   * screen 5's table gives the counts AC-13 and AC-14 ask for: "over 11
-    races", "Haas losing more/less", "32 stops in 20 classified starts".
+    races", "Haas spends more/less", "32 stops in 20 classified starts".
 """
 
 import re
@@ -29,6 +31,18 @@ from test_screen_points import _figures, _table, _tile
 
 NEGATIVE = re.compile(r"(?<![\w.])[-−]\d")
 ACCENT = "#e6002d"
+NAMES = {"haas": "Haas", "close_rivals": "Close rivals", "midfield": "Midfield", "top_four": "Top four"}
+
+
+def _stopwatch(app) -> dict:
+    """Screen 5's stopwatch strip (#29): {group: (seconds, label, color)}."""
+    from test_clarity_screens import points
+    for fig in _figures(app):
+        if fig.data and fig.data[0].type == "scatter" and fig.data[0].text is None:
+            found = points(fig)
+            if set(found) == set(NAMES.values()):
+                return found
+    pytest.fail("no stopwatch strip of stop times on screen 5")
 
 
 def _headlines(app) -> list[str]:
@@ -50,31 +64,28 @@ def test_starting_position_tile_says_largest_part_only_when_it_is(engine):
     assert "largest" not in tile.delta.lower(), tile.delta
 
 
-def test_screen_5_bars_run_from_a_zero_line_when_haas_is_faster(engine):
+def test_screen_5_says_haas_faster_where_its_stops_beat_a_group(engine):
     app = open_screen("pit-lane", 1)
-    bars = _chart_with(app, {"Close rivals", "Midfield", "Top four"})
-    assert min(bars.values()) < 0, "round 1 should have a negative per-stop gap"
-    fig = next(f for f in _figures(app) if {str(y) for y in f.data[0].y} == set(bars))
-    assert any(s.type == "line" and s.x0 == 0 and s.x1 == 0 for s in fig.layout.shapes), (
-        "a chart with negative bars needs its zero line")
+    bars = {name: x for name, (x, _, _) in _stopwatch(app).items()}
+    faster = [g for g in ("Close rivals", "Midfield", "Top four") if bars["Haas"] < bars[g]]
+    assert faster, "at round 1 Haas's stops should beat at least one group's"
+    for g in faster:
+        tile = _tile(app, f"vs {g.lower()}")
+        assert tile.delta == "Haas faster" and tile.value.startswith("-"), (g, tile.value, tile.delta)
 
 
-@pytest.mark.parametrize("page,labels", [("race-pace", {"Close rivals", "Midfield"}),
-                                         ("pit-lane", {"Close rivals", "Midfield", "Top four"})])
-def test_only_haas_is_filled_haas_red(engine, page, labels):
-    app = open_screen(page)
-    _chart_with(app, labels)
-    fig = next(f for f in _figures(app) if {str(y) for y in f.data[0].y} == labels)
-    colors = dict(zip(map(str, fig.data[0].y), fig.data[0].marker.color))
+def test_only_haas_is_filled_haas_red(engine):
+    colors = {name: c for name, (_, _, c) in _stopwatch(open_screen("pit-lane")).items()}
+    assert str(colors.pop("Haas")).lower() == ACCENT
     assert all(str(c).lower() != ACCENT for c in colors.values()), colors
 
 
 def test_ac13_and_ac14_screen_5_table_gives_the_counts(engine):
     table = _table(open_screen("pit-lane"), "Stops per classified car").set_index("Group")
     gap = table["Pit-lane time per race gap"]
-    assert "over 11 races" in gap["Close rivals"] and "losing more" in gap["Close rivals"]
-    assert "over 11 races" in gap["Midfield"] and "losing less" in gap["Midfield"]
-    assert "losing more" in gap["Top four"]
+    assert "over 11 races" in gap["Close rivals"] and "spends more" in gap["Close rivals"]
+    assert "over 11 races" in gap["Midfield"] and "spends less" in gap["Midfield"]
+    assert "spends more" in gap["Top four"]
     stops = table["Stops per classified car"]
     for group, (n, of) in {"Haas": (32, 20), "Close rivals": (99, 64),
                            "Midfield": (180, 109), "Top four": (144, 82)}.items():

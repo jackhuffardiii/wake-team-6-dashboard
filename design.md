@@ -16,16 +16,19 @@ First agreed with Mariana Pestana (Design Lead) on 2 December 2026, driven by
 Simon Malone. Redrawn on 7 December 2026 for the answer-first restructure
 (`answer-first-restructure-spec.md`): five screens in order of points at
 stake, screen 1 gives the answer and each later screen backs up one part of
-it. Groups everywhere: Haas, close rivals (positions 5 to 8 except Haas),
-midfield (everyone outside the top four except Haas), top four.
+it. Screens 3 to 5 redrawn on 8 December 2026 for clarity (Issue #29, driven by
+Simon Malone) to match screen 2's look: Race pace and Reliability each lead
+with one quadrant chart, Pit lane with a stopwatch strip of stop times. Groups everywhere: Haas,
+close rivals (positions 5 to 8 except Haas), midfield (everyone outside the top
+four except Haas), top four.
 
 | # | Screen | Chart above the fold | Why | One click down | Tiles |
 |---|---|---|---|---|---|
 | 1 | Where the points go | Bars from a zero line, four parts of the 1.18 gap to the close rivals: starting position, race pace and everything else, breakdowns, crashes. Below it, climb arrows for the six turnarounds from 7th or 8th to 4th or 5th | Which part to fix first, in five seconds; then proof that teams in Haas's spot have climbed, and what changed | The same split against the midfield, the top-four gap, the grid-curve range note, the front-to-close-rivals line, the standings tie-out as a timing tower | Points per start (vs close rivals) · starting position cost · standings position and points (vs 6th) |
 | 2 | Qualifying speed | The starting grid of cars (Make it yours: it leads the screen, a third chart above the fold, approved by Jack Huffard), then two ranked bar charts side by side: Q1 gap (four groups) and the count of climbs where each cause changed most | The biggest part of the gap, and that climbing teams fixed it first | The climb dropdown and the climbs table with its middle-year column | Q1 gap (vs close rivals) · average qualifying position (vs close rivals) · climbs where Q1 gap led |
-| 3 | Race pace | Ranked bars of the race pace and everything else part, against the close rivals and the midfield | Shows Haas is ahead here, so it is not where the money goes | Fastest race lap gap, average finishing position and places gained, as a timing tower | Race pace part (vs close rivals) · fastest race lap gap (vs close rivals) · places gained (vs close rivals) |
-| 4 | Reliability | Two ranked bar charts side by side: mechanical failure rate with counts, and what a grid slot is worth | Haas breaks down more often but loses little, because it starts near the back | Finishing rate and incident rate as a timing tower; points lost per entry, labelled an estimate | Mechanical failure rate (vs close rivals) · grid slot worth (vs close rivals) · breakdowns part of the gap |
-| 5 | Pit lane | Ranked bars of the per-stop gap against the three groups, and a line of the per-stop gap race by race against the close rivals | The season answer, then whether it is steady | Per-race pit-lane time gap and stops per classified car, as a timing tower | Per-stop gap vs close rivals · vs midfield · vs top four |
+| 3 | Race pace | A quadrant chart: race lap gap across, places gained up, one labelled dot per group, dashed lines crossing at the close rivals; then one sentence that reads it | Haas lands in "slower laps, gains more places": the reason race pace is in Haas's favour, in one look | Fastest race lap gap, average finishing position and places gained, as a timing tower | Gained in the race (points per start) · race lap gap (slower or quicker) · places gained a race (more or fewer); the note says each tile compares Haas with its close rivals |
+| 4 | Reliability | One quadrant chart in place of two: mechanical failure rate across, points lost per entry up, each dot labelled with its count, dashed lines crossing at the close rivals | Haas lands in "breaks down more, costs less": both halves of the answer in one chart | Why: what a grid slot is worth, with the 0.28 against 0.19 sentence; finishing rate and incident rate as a timing tower | Mechanical failures (close rivals' rate in words) · points lost per entry (close rivals' figure in words) · Haas failures, "3 of 24", with what one more would make the rate |
+| 5 | Pit lane | A stopwatch strip: each group's typical stop (the mean of its per-race median stop) as a dot on its own lane, the axis zoomed in on the times, Haas red, the quickest group purple, each label carrying its gap to Haas | Real stop times, with the 1.5 s gap visible; Haas's dot minus a group's is that group's tile | The per-stop gap race by race against all three groups as a table; per-race pit-lane time gap (Haas the baseline) and stops per classified car, as a timing tower; a note on why it covers 11 races | Per stop vs close rivals · vs midfield · vs top four |
 
 Numbers in the drawings are the spec's round 12 figures, for scale only.
 Every screen carries the checkered strip at the top and the "Through round"
@@ -117,17 +120,28 @@ Through round  [====|] 12   | Haas is 0.30 s a lap slower than its close rivals 
 ```
 SIDEBAR                     | ▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚
 Through round  [====|] 12   | Race pace gains Haas 0.32 points per start on its close rivals
+                            |  note: ... Each tile compares Haas with its close rivals.
                             |
+                            | [Gained in the race ] [Race lap gap       ] [Places gained a race]
+                            | [0.32               ] [2.51 s             ] [1.65                ]
+                            | [points per start   ] [0.61 s slower      ] [0.07 more           ]
                             |
-                            | [Race pace part ] [Race lap gap   ] [Places gained  ]
-                            | [-0.32          ] [2.51 s         ] [1.65           ]
-                            | [Haas ahead     ] [+0.61 s vs close] [+0.07 vs close ]
-                            |
-                            | -- Haas is ahead of the close rivals (0.32) and the midfield (0.20)
-                            |  vs close rivals  ████|  -0.32
-                            |  vs midfield        ██|  -0.20
-                            |  Note: a remainder; it holds whatever grid slot and finishing
-                            |  don't explain.
+                            | -- Slower over a lap, but Haas makes up places in the race ----
+                            |  Quicker laps, gains more  ┆     Slower laps, gains more
+                            |  places up                 ┆              ● Midfield
+                            |  - - - - - - - - - - - - - ● Close rivals - ● Haas (red) - -
+                            |                            ┆
+                            |   ● Top four               ┆
+                            |  Quicker laps, gains fewer ┆     Slower laps, gains fewer
+                            |      race lap gap to the fastest car (slower →)
+                            |  Note: cars that start further back have more cars to pass, so
+                            |  places gained favours teams at the back of the grid, Haas included.
+                            |  Haas's fastest race laps are 0.61 s slower than its close
+                            |  rivals', yet it gains 1.65 places a race, 0.07 more than they
+                            |  do. Once starting position and finishing are set aside, the
+                            |  race is worth 0.32 points per start more to Haas than to the
+                            |  close rivals and 0.20 more than to the midfield.
+                            |  Quadrant (quadrant), dashed lines cross at the close rivals
                             |
                             | ▸ Lap gap, finishing position, places gained
                             |    timing tower, four groups; note: one lap per driver per race
@@ -137,27 +151,35 @@ Through round  [====|] 12   | Race pace gains Haas 0.32 points per start on its 
 
 ```
 SIDEBAR                     | ▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚
-Through round  [====|] 12   | Haas breaks down more often than its close rivals (12.5% vs
-                            | 9.7%), but that costs only 0.07 of the 1.18 gap
+Through round  [====|] 12   | Breakdowns cost Haas little only because it starts near the
+                            | back: from its close rivals' grid slots they would cost 0.28
+                            | points per entry, more than the close rivals' 0.19
+                            |  note: points lost is an estimate (see below)
                             |
-                            | [Mech. failures ] [Grid slot worth] [Breakdowns part]
-                            | [12.5%          ] [0.85           ] [0.07           ]
-                            | [+2.8% vs close ] [-1.41 vs close ] [of the 1.18 gap]
+                            | [Mechanical failures] [Points lost / entry] [Haas failures      ]
+                            | [12.5%              ] [0.07               ] [3 of 24            ]
+                            | [Close rivals 9.7%  ] [Close rivals 0.19  ] [One more: 16.7%    ]
                             |
-                            | -- The midfield fails most --  -- From Haas's grid slots a ---
-                            |    often; Haas is 2nd              start is worth 0.85 points,
-                            |                                    the lowest of any group
-                            |  Midfield  ████ 19.4% (28/144)  Top four ████████ 10.96
-                            |  Haas      ███ 12.5% (3/24)     Close    ██ 2.26
-                            |  Close     ██ 9.7% (7/72)       Midfield █ 1.37
-                            |  Top four  ██ 9.4% (9/96)       Haas     ▌ 0.85
-                            |  At the close rivals' grid slots, Haas's 12.5% failure rate
-                            |  would cost 0.28 points per entry, against their 0.19 (estimate).
+                            | -- Haas sits in the "breaks down more, costs less" corner, -----
+                            |    compared with its close rivals
+                            |  Breaks down less,   ┆              Breaks down more,
+                            |  costs more          ┆              costs more
+                            |  ● Top four (9 of 96)┆
+                            |  - - - - - - - - - - ● Close rivals (7 of 72) - - ● Midfield (28 of 144)
+                            |                      ┆   ● Haas (3 of 24) (red)
+                            |  Breaks down less,   ┆              Breaks down more,
+                            |  costs less          ┆              costs less
+                            |      mechanical failure rate (breaks down more →);
+                            |      up: points lost per entry (costs more ↑), no tick below 0
+                            |  Note: points lost is an estimate, from the grid slot's expected
+                            |  points on the 2026 curve.
+                            |  Quadrant (quadrant), dashed lines cross at the close rivals
                             |
-                            | ▸ Finishing, incidents and points lost
-                            |    timing tower: finishing rate, incident rate with counts;
-                            |    "Failures cost Haas less than any other group, because it
-                            |    starts so far back": points lost per entry, an estimate
+                            | ▸ Why failures cost Haas little, and finishing and incidents
+                            |    "Why: Haas starts near the back, where a start is worth 0.85
+                            |    points": grid-slot value bars, four groups; the 0.28 against
+                            |    0.19 sentence (estimate); timing tower: finishing rate,
+                            |    incident rate with counts
 ```
 
 ### Screen 5. Pit lane
@@ -172,18 +194,27 @@ Through round  [====|] 12   | Haas has the slowest stops of any group, 1.50 s be
                             | [+1.50 s        ] [+1.30 s        ] [+1.88 s        ]
                             | [Haas slower    ] [Haas slower    ] [Haas slower    ]
                             |
-                            | -- Haas loses 1.30 s to ---  -- Haas was slower than its close -
-                            |    1.88 s a stop to every      rivals in 11 of 12 races
-                            |    group
-                            |  vs top four ████ 1.88 s       s |    .     .
-                            |  vs close    ███ 1.50 s          |  ./ \ ./ \  .--.
-                            |  vs midfield ███ 1.30 s        0 |-/----------------- R1 to R12
-                            |  Note: pit-lane time includes driving through the lane.
+                            | -- Haas's typical stop takes 24.72 s, the slowest of any group
+                            |                    22.50 s   23.00 s   23.50 s   24.00 s   24.50 s
+                            |  Top four (1.88 s quicker) ━━━●━━━━━━━━━━━━━━━━━━━━━━  22.84 s (purple)
+                            |  Close rivals (1.50 s quicker) ━━━━━━●━━━━━━━━━━━━━━  23.22 s
+                            |  Midfield (1.30 s quicker) ━━━━━━━━━●━━━━━━━━━━━━━━  23.43 s
+                            |  Haas                      ━━━━━━━━━━━━━━━━━━━━━━●━  24.72 s (red)
+                            |  Note: pit-lane time includes driving through the lane. Gaps are
+                            |  worked out before rounding, so one can differ by 0.01 s from the
+                            |  difference of the times shown.
+                            |  Stopwatch strip (stopwatch): axis zoomed in, not from zero
                             |
-                            | ▸ Time per race and stops per car
-                            |    timing tower: per-race pit-lane time gap vs each group,
-                            |    stops per classified car; note: the per-race gap swings
-                            |    with each team's number of stops
+                            | ▸ Race by race, time per race and stops per car
+                            |    "Haas was slower than its close rivals in 11 of 12 races":
+                            |    sector squares (sector_squares): one square per race, R1-R12
+                            |    across, rows vs close rivals / vs midfield / vs top four;
+                            |    yellow where Haas was slower, purple where quicker, hover
+                            |    for the seconds; "slower in X of N" at each row's end;
+                            |    timing tower: per-race pit-lane time gap (Haas the baseline,
+                            |    "Haas spends more/less"), stops per classified car; note: the
+                            |    per-race gap swings with the number of stops, and covers the
+                            |    11 races with a classified Haas car
 ```
 
 ---
@@ -229,6 +260,9 @@ change, with this file updated in the same commit.
 | How often each item was the answer, across cases | Horizontal bars of counts, largest at the top | `charts.ranked_bar(kind="count")` |
 | Where teams moved from and to, across seasons | One row per climb with an arrow from start position to finish position, labelled with its cause (a slope chart would hide climbs that share a start and finish) | `charts.climb_arrows` |
 | Average positions on the grid | A two-column starting grid of top-down cars under the five starting lights: each 2026 team takes two slots in the order of its average qualifying position, in its livery; a labelled dotted line marks where the top four's teams end, then the close rivals' and Haas's; no group chips (Jack Huffard, 8 December 2026) | `charts.starting_grid` |
+| Two measures against each other, a few items (screens 3 and 4) | A quadrant chart: one labelled dot per group, Haas red, dashed lines crossing at the close rivals, each corner named in words ("breaks down more, costs less"); no tick below zero when no value is (Simon Malone, 8 December 2026) | `charts.quadrant` |
+| Race-by-race faster or slower (screen 5) | Sector squares: one square per race and comparison, yellow where Haas was slower, purple where quicker, like the sector colours on the timing screens; the seconds on hover, a "slower in X of N" count at each row's end (Simon Malone, 8 December 2026) | `charts.sector_squares` |
+| Times that differ by little (screen 5) | A stopwatch strip: one dot per group on its own lane, the axis zoomed in on the times rather than starting at zero, quickest on top in purple, Haas red, each dot carrying its time (Simon Malone, 8 December 2026) | `charts.stopwatch` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -262,7 +296,9 @@ the chart with the team before building it, and add a row here.
 - Haas is always Haas red (`#E6002D`); the other groups are gray. Purple
   (`#C77DFF`) marks the best group on a chart, like a fastest sector.
 - Red no longer marks a loss. A loss reads from the bar's direction and its
-  label.
+  label. On the sector squares, yellow (`#FFD12E`) marks a race where Haas
+  was slower, as a yellow sector does on the timing screens (Simon Malone,
+  8 December 2026).
 - Haas red and purple fill bars, arrows and chips only. Every label and
   number is drawn in the text or secondary text color, so text keeps a
   contrast of at least 4.5 to 1 (text 15.9, secondary 6.5 on the

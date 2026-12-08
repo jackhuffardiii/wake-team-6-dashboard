@@ -11,13 +11,15 @@ restructure (#46), approved by Jack Huffard on 7 December 2026.
 What the tests expect the screen to look like (design.md, screen 4):
   * a headline stating Haas's failure rate, the close rivals', and that
     breakdowns are only 0.07 of the 1.18 gap;
-  * three tiles: mechanical failures, grid slot worth and the breakdowns part
-    of the gap, the first two against the close rivals;
+  * three tiles: mechanical failures and points lost per entry, each giving
+    the close rivals' figure in words, and Haas's failure count with what
+    one more failure would make the rate (#29, approved by Simon Malone,
+    8 December 2026);
   * percent bars of the mechanical failure rate, four groups, each label
-    carrying its count, like "Haas (3 of 24)", with the grid-slot value bars
-    in the column beside them;
-  * one click down: ranked bars of points lost per entry, labelled an
-    estimate, and a table with a "Group" column and an "Incident rate"
+    carrying its count, like "Haas (3 of 24)", with ranked bars of points
+    lost per entry, labelled an estimate, in the column beside them;
+  * one click down: the grid-slot value bars, as the reason failures cost
+    Haas little, and a table with a "Group" column and an "Incident rate"
     column written like "4.2% (1 of 24)".
 """
 
@@ -50,9 +52,26 @@ def screen(engine):
 
 
 def _labelled_bars(app) -> list[dict]:
-    """Every bar chart on screen as {full label: value}, counts kept in the label."""
-    return [dict(zip(map(str, fig.data[0].y), map(float, _unpack(fig.data[0].x))))
-            for fig in _figures(app)]
+    """Every chart on screen as {full label: value}, counts kept in the label. Since #29
+    (approved by Simon Malone) the failure rate is the across value of a quadrant chart
+    whose dots carry their labels as text; bar charts carry them on the y axis."""
+    out = []
+    for fig in _figures(app):
+        trace = fig.data[0]
+        labels = trace.text if trace.text is not None else trace.y
+        out.append(dict(zip(map(str, labels), map(float, _unpack(trace.x)))))
+    return out
+
+
+def _quadrant_lost(app) -> dict:
+    """Points lost per entry, the up value of screen 4's quadrant chart: {group: value}."""
+    for fig in _figures(app):
+        trace = fig.data[0]
+        if trace.text is not None:
+            found = {re.sub(r"\s*\(.*\)\s*$", "", str(t)): float(v) for t, v in zip(trace.text, _unpack(trace.y))}
+            if set(found) == set(POINTS_LOST):
+                return found
+    return {}
 
 
 def _failure_bars(app) -> dict:
@@ -66,6 +85,9 @@ def _failure_bars(app) -> dict:
 
 
 def _points_lost_bars(app) -> dict:
+    found = _quadrant_lost(app)
+    if found and f"{found['Top four']:.2f}" == "0.92":
+        return found
     for fig in _figures(app):
         bars = _bars(fig)
         if set(bars) == set(POINTS_LOST) and f"{bars['Top four']:.2f}" == "0.92":
@@ -133,9 +155,9 @@ def test_ac9_mclaren_round_2_non_starters_counted_on_screen(screen, engine):
 
 def test_ac10_points_lost_per_entry_ranked_bars(screen):
     bars = _points_lost_bars(screen)
+    # Since #29 (approved by Simon Malone) points lost is the up axis of a
+    # quadrant chart, so the values are checked, not a bar order.
     assert {g: f"{v:.2f}" for g, v in bars.items()} == {g: f"{v:.2f}" for g, v in POINTS_LOST.items()}
-    assert list(bars) in (sorted(bars, key=bars.get), sorted(bars, key=bars.get, reverse=True)), (
-        f"the bars should be ranked by size; order on screen is {list(bars)}")
 
 
 def test_ac10_points_lost_is_labelled_an_estimate(screen):
@@ -153,29 +175,35 @@ def test_ac10_points_lost_bars_reconcile_to_raw_rows(screen, engine):
 # ---- Headline and tiles (design.md, screen 4; changed in #46, approved by Jack Huffard) ----
 
 def test_design_headline_states_the_takeaway_with_its_numbers(screen):
+    """Since #29 (approved by Simon Malone, 8 December 2026) the headline is what
+    breakdowns would cost from the close rivals' grid slots; 12.5% against 9.7%
+    is on the tiles, and breakdowns' part of the gap is on screen 1 only."""
     sentences = [str(s.value) for s in screen.subheader]
-    assert any("12.5%" in s and "9.7%" in s and "0.07" in s and "1.18" in s for s in sentences), (
-        "a headline should state 12.5% against the close rivals' 9.7%, and that breakdowns "
-        f"are only 0.07 of the 1.18 gap; found {sentences}")
+    assert any("0.28" in s and "0.19" in s and "close rivals" in s for s in sentences), (
+        f"a headline should say Haas's breakdowns would cost 0.28 from the close rivals' slots, against their 0.19; found {sentences}")
+    assert not any("1.18" in s for s in sentences), "the 0.07 of the 1.18 gap left this screen: one 0.07 only"
 
 
 def test_design_three_tiles_against_the_close_rivals(screen):
     assert len(screen.metric) == 3
-    mech, slot, part = (_tile(screen, t) for t in ["mechanical", "grid slot", "breakdowns"])
-    assert mech.value == "12.5%" and "2.8%" in mech.delta and "close" in mech.delta.lower()
-    assert slot.value == "0.85" and "1.41" in slot.delta and "close" in slot.delta.lower()
-    assert part.value == "0.07" and "1.18" in part.delta
+    mech, lost, count = (_tile(screen, t) for t in ["mechanical", "points lost", "haas failures"])
+    assert mech.value == "12.5%" and mech.delta == "Close rivals 9.7%"
+    assert lost.value == "0.07" and lost.delta == "Close rivals 0.19"
+    assert count.value == "3 of 24" and "16.7%" in count.delta
 
 
 def test_design_tiles_reconcile_to_raw_rows(screen, engine):
     raw, split = _independent(engine), _independent_split(engine)[0]
     haas = raw["Haas"]
     assert _tile(screen, "mechanical").value == f"{haas['mechanical'] / haas['entries']:.1%}"
-    close = split["close_rivals"]
-    assert _tile(screen, "grid slot").value == f"{close['haas_expected']:.2f}"
-    assert f"{abs(close['haas_expected'] - close['group_expected']):.2f}" in _tile(screen, "grid slot").delta
-    breakdowns = _independent_finishing(engine, 12)[("close_rivals", "breakdowns")]
-    assert _tile(screen, "breakdowns").value == f"{breakdowns:.2f}"
+    close = raw["Close rivals"]
+    assert _tile(screen, "mechanical").delta == f"Close rivals {close['mechanical'] / close['entries']:.1%}"
+    assert _tile(screen, "points lost").value == f"{haas['lost']:.2f}"
+    assert _tile(screen, "points lost").delta == f"Close rivals {close['lost']:.2f}"
+    assert _tile(screen, "haas failures").value == f"{haas['mechanical']} of {haas['entries']}"
+    # The headline gives what breakdowns would cost from the close rivals' slots (#29).
+    cost = haas["mechanical"] / haas["entries"] * split["close_rivals"]["group_expected"]
+    assert any(f"{cost:.2f}" in str(s.value) and f"{close['lost']:.2f}" in str(s.value) for s in screen.subheader)
 
 
 def test_design_every_tile_has_a_comparison(screen):
@@ -211,15 +239,12 @@ def test_ac27_grid_slot_value_bars(screen):
     assert {g: f"{v:.2f}" for g, v in bars.items()} == {g: f"{v:.2f}" for g, v in GRID_SLOT_VALUE.items()}
 
 
-def test_ac27_grid_slot_value_sits_beside_failure_rate(screen):
-    """The two charts are in neighbouring columns of one row."""
-    cols = list(screen.columns)
-    for left, right in zip(cols, cols[1:]):
-        lc, rc = _column_charts(left), _column_charts(right)
-        if any(set(b) == set(MECHANICAL) and f"{b['Haas']:.1%}" == "12.5%" for b in lc) \
-                and any(_is_grid_slot_chart(b) for b in rc):
-            return
-    pytest.fail("the grid-slot value chart should sit in the column beside the mechanical failure rate chart")
+def test_ac27_grid_slot_value_explains_the_failure_rate_one_click_down(screen):
+    """Moved one click down in #29 (approved by Simon Malone, 8 December
+    2026): the grid-slot chart is the reason failures cost Haas little."""
+    inside = [_bars(pio.from_json(json.dumps(json.loads(e.proto.spec))))
+              for x in screen.expander for e in x.get("plotly_chart")]
+    assert any(_is_grid_slot_chart(b) for b in inside), "the grid-slot chart should sit in the expander"
 
 
 def test_ac27_states_haas_failure_cost_at_close_rivals_slots(screen):

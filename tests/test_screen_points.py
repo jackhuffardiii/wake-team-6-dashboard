@@ -569,7 +569,9 @@ def test_every_headline_tile_and_chart_goes_through_charts_py():
         direct += [f"{path.name}: {c}" for c in sorted(_calls(tree))
                    if c in {"st.metric", "st.plotly_chart", "st.subheader"} or c.startswith(("px.", "go."))]
     assert not direct, f"drawn outside dashboard/charts.py: {direct}"
-    for helper in ["headline", "kpi_row", "split_bar", "ranked_bar", "show"]:
+    # split_bar left the list in #29 (approved by Simon Malone, 8 December 2026):
+    # screens 3 and 5 no longer draw bars from a zero line; screen 1 draws a waterfall.
+    for helper in ["headline", "kpi_row", "waterfall", "ranked_bar", "show"]:
         assert f"charts.{helper}" in called, f"screen 1 never calls charts.{helper}"
 
 
