@@ -78,12 +78,14 @@ def screen_reliability() -> None:
               for r in rates.itertuples()}
     failure_df = pd.DataFrame({"group": list(labels.values()),
                                "rate": rates["mechanical_failure_rate"].values})
-    above = [GROUP_NAMES[g] for g in rates.index
+    # Name every group Haas fails more often than, as the drawing's headline does.
+    above = [GROUP_NAMES[g].lower() for g in rates.index
              if g != "haas" and haas["mechanical_failure_rate"] > rates.loc[g, "mechanical_failure_rate"]]
+    failures = f"Haas's cars fail in {charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries"
+    if above:
+        failures += f", more often than the {' and '.join(above)}"
     charts.headline(
-        f"Haas's cars fail in {charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries, "
-        f"more often than the {' and '.join(a.lower() for a in above)}" if above else
-        f"Haas's cars fail in {charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries",
+        failures,
         "Mechanical failure rate: entries not classified for a reason other than an incident, "
         "as a share of entries (starts plus non-starters). 2026 season so far.",
     )
