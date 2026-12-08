@@ -109,16 +109,18 @@ def ranked_bar(
     kind: str = "money",
     highlight: str | None = None,
     top: int = 10,
+    best: str | None = None,
 ) -> go.Figure:
     """Items ranked by size: horizontal bars, largest at the top.
 
     The highlighted item (the largest, unless named) gets the accent color;
-    the rest stay neutral. Each bar carries its value, so the chart needs no
+    the rest stay neutral; `best` names an item drawn in purple, like a
+    fastest sector. Each bar carries its value, so the chart needs no
     axis numbers or gridlines.
     """
     data = df.nlargest(top, value)
     focus = highlight if highlight is not None else data.iloc[0][label]
-    colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
+    colors = [ACCENT if item == focus else PURPLE if item == best else NEUTRAL for item in data[label]]
     d3 = _D3[_kind(kind, data[value].abs().max())]
     unit = _SUFFIX.get(kind, "")
     fig = px.bar(data, x=value, y=label, orientation="h")
@@ -252,6 +254,45 @@ def climb_arrows(df: pd.DataFrame) -> go.Figure:
     fig = _house(fig, height=46 * len(df) + 60)
     fig.update_layout(margin={"l": 0, "r": 10, "t": 30, "b": 0})
     return fig
+
+
+def starting_grid(df: pd.DataFrame, highlight: str, best: str, slots: int = 22) -> go.Figure:
+    """Average positions on the grid: a two-column starting grid, each group
+    in its slot (design.md, "Choosing a chart").
+
+    df: one row per group with `label` and `average` (unrounded). Each group
+    sits in the slot its average rounds to, or the next free one when two
+    round to the same slot; it is its own trace, named by its label, with its
+    unrounded average in `customdata`. Odd slots on the left, a little ahead,
+    as on a real grid.
+    """
+    def spot(slot: int) -> tuple[float, float]:
+        return (slot - 1) % 2, (slot - 1) // 2 + (0.4 if slot % 2 == 0 else 0)
+
+    fig = go.Figure()
+    for slot in range(1, slots + 1):
+        x, y = spot(slot)
+        fig.add_shape(type="rect", x0=x - 0.45, x1=x + 0.45, y0=y - 0.35, y1=y + 0.35,
+                      line={"color": PANEL, "width": 2}, layer="below")
+        fig.add_annotation(x=x - 0.42, y=y, text=f"P{slot}", showarrow=False, xanchor="left",
+                           font={"color": TEXT_DIM, "size": 12})
+    taken = set()
+    for row in df.sort_values("average").itertuples():
+        slot = max(1, round(row.average))
+        while slot in taken:
+            slot += 1
+        taken.add(slot)
+        x, y = spot(slot)
+        color = ACCENT if row.label == highlight else PURPLE if row.label == best else NEUTRAL
+        fig.add_trace(go.Scatter(
+            x=[x], y=[y], name=row.label, customdata=[[row.average]], mode="markers+text",
+            marker={"symbol": "square", "size": 14, "color": color},
+            text=[f"{row.label} {row.average:.2f}"], textposition="middle right",
+            hovertemplate=f"{row.label}: average qualifying position {row.average:.2f}<extra></extra>",
+        ))
+    fig.update_xaxes(visible=False, range=[-0.5, 1.5])
+    fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 0.9, -0.6])
+    return _house(fig, height=34 * ((slots + 1) // 2) + 30)
 
 
 def show(fig: go.Figure) -> None:
