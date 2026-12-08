@@ -487,6 +487,39 @@ def q1_gap_to_fastest(engine: sqlalchemy.Engine, through_round: int | None = Non
     return _gap_by_group(engine, "qualifying_result", "q1_millis", "cars", through_round)
 
 
+def q1_gap_worth(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
+    """What Haas's Q1 gap to its close rivals is worth in grid places and points.
+
+    Counterfactual: take the gap (`q1_gap_to_fastest`, Haas minus the close
+    rivals) off every Haas Q1 lap, leave the other cars' times as they are,
+    and count the cars Haas would then pass in that race. Each Haas
+    qualifying position moves up by those places (never above 1st), and the
+    2026 grid-slot curve (`expected_points_by_grid`, screen 1's) turns the old
+    and new slots into points. One row. Columns: `gap_seconds`, `car_races`
+    (Haas cars with a Q1 time and a qualifying position), `places` and
+    `points` (means per car-race, unrounded).
+    """
+    gap = q1_gap_to_fastest(engine, through_round).set_index("group")["gap_seconds"]
+    shift = float(gap["haas"] - gap["close_rivals"])
+    cars = read_sql(engine, f"""
+        WITH q AS (
+            SELECT q."race_id", q."constructor_id", q."q1_millis"::float8 AS ms, q."position_number"
+            FROM "qualifying_result" q JOIN "race" r ON r."id" = q."race_id"
+            WHERE r."year" = 2026 AND {THROUGH_ROUND} AND q."q1_millis" IS NOT NULL
+        )
+        SELECT h."position_number" AS position,
+               (SELECT COUNT(*) FROM q o WHERE o."race_id" = h."race_id" AND o.ms < h.ms)
+             - (SELECT COUNT(*) FROM q o WHERE o."race_id" = h."race_id" AND o.ms < h.ms - :shift_ms) AS places
+        FROM q h
+        WHERE h."constructor_id" = 'haas' AND h."position_number" IS NOT NULL
+    """, {"through_round": through_round, "shift_ms": shift * 1000})
+    curve = expected_points_by_grid(engine, 2026, through_round).set_index("grid_position")["expected_points"]
+    new = (cars["position"] - cars["places"]).clip(lower=1)
+    return pd.DataFrame([{"gap_seconds": shift, "car_races": len(cars),
+                          "places": float(cars["places"].mean()),
+                          "points": float((new.map(curve) - cars["position"].map(curve)).mean())}])
+
+
 def average_finishing_position(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Average finishing position in classified starts, for each group.
 

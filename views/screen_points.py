@@ -21,6 +21,7 @@ GROUP_NAMES = {"haas": "Haas", "close_rivals": "Close rivals",
                "midfield": "Midfield", "top_four": "Top four"}
 PART_NAMES = {"starting_position_cost": "Starting position",
               "race_pace_cost": "Race pace and everything else"}
+SHORT_PARTS = {"Race pace and everything else": "Race pace"}  # for headlines
 CAUSE_PARTS = {"breakdowns": "Breakdowns", "crashes": "Crashes", "no_reason": "No reason given"}
 MEASURE_NAMES = {"q1_gap": "Q1 gap", "finishing_rate": "Finishing rate",
                  "mechanical_rate": "Mechanical failure rate", "pit_stops": "Pit stops"}
@@ -117,8 +118,7 @@ def screen_points() -> None:
         takeaway = (f"Starting position {'costs' if cost >= 0 else 'gains'} Haas {_two_places(abs(cost))} "
                     "points per start against its close rivals")
         takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
-    takeaway += "; race pace is ahead." if close["race_pace_cost"] < 0 else "."
-    charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
+    charts.headline(takeaway,"Grand Prix points per start, Haas against the close rivals. " + group_note)
     close_parts = _split_parts(close, by_cause.loc["close_rivals"])
     biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
     charts.kpi_row([
@@ -134,9 +134,13 @@ def screen_points() -> None:
 
     # The gap to the close rivals in four parts, and the pit lane in seconds
     largest = close_parts["cost"].max()
-    if gap >= 0:
-        parts_takeaway = (f"{biggest} is the gap to fix first: the close rivals score "
-                          f"{_two_places(gap)} more points per start")
+    favor = [SHORT_PARTS.get(p, p) for p in close_parts.loc[close_parts["cost"] < 0, "part"]]
+    if gap >= 0 and len(favor) == 1:
+        parts_takeaway = f"{favor[0]} is the one part that runs in Haas's favor"
+    elif gap >= 0 and favor:
+        parts_takeaway = f"{' and '.join(favor)} run in Haas's favor; {biggest.lower()} costs most"
+    elif gap >= 0:
+        parts_takeaway = f"Every part runs against Haas; {biggest.lower()} costs most"
     elif largest > 0:  # early rounds: Haas ahead overall, but one part still costs it
         parts_takeaway = (f"Haas leads its close rivals by {_two_places(-gap)} points per start; "
                           f"{biggest.lower()} still costs it {_two_places(largest)}")
@@ -157,12 +161,12 @@ def screen_points() -> None:
     # It has been done: the six turnaround climbs
     c = load_climbs()
     turn = _turnarounds(c["climbs"], c["changes"])
-    haas_in = "Haas included" if turn["highlight"].any() else "Haas not among them"
+    haas_in = "Haas's own climb is one of them" if turn["highlight"].any() else "Haas is not among them"
     charts.headline(
-        f"It has been done: {len(turn) if len(turn) != 6 else 'six'} teams climbed from 7th or 8th to 4th or 5th, "
-        f"{haas_in}; qualifying speed changed most in {int(turn['q1'].sum())} of the {len(turn)}",
+        f"{len(turn) if len(turn) != 6 else 'Six'} teams have climbed from 7th or 8th to 4th or 5th since 2006; "
+        f"qualifying speed changed most in {int(turn['q1'].sum())} of the {len(turn)}",
         "Final constructor standings, 2006 to 2025: each arrow runs from the last season at 7th or 8th "
-        "to the first at 4th or 5th, labelled with the cause whose rank improved most.",
+        f"to the first at 4th or 5th, labelled with the cause whose rank improved most. {haas_in}.",
     )
     charts.show(charts.climb_arrows(turn))
     st.caption("2026 brought a major rules reset, so history shows patterns, not a formula.")

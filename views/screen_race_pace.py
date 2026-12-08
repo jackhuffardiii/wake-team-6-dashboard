@@ -35,10 +35,8 @@ def screen_race_pace() -> None:
     st.title("Race pace")
     worth = charts.fmt(abs(close), "points")
     charts.headline(
-        f"In the race Haas is ahead, worth {worth} points per start over its close rivals once grid "
-        "slot and finishing are set aside." if close < 0 else
-        f"In the race Haas is behind, worth {worth} points per start to its close rivals once grid "
-        "slot and finishing are set aside.",
+        f"Race pace {'gains' if close < 0 else 'costs'} Haas {worth} points per start "
+        f"{'on' if close < 0 else 'against'} its close rivals",
         f"Grand Prix points per start, 2026 through round {through_round}. Race pace and everything "
         "else is a remainder: the gap minus starting position and finishing.")
     charts.kpi_row([
@@ -52,7 +50,11 @@ def screen_race_pace() -> None:
          "delta": places["haas"] - places["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
     ])
 
-    charts.headline("Race pace and everything else, points per start",
+    ahead = [f"the {GROUP_NAMES[g].lower()} ({charts.fmt(-v, 'points')})" for g, v in pace.items() if v < 0]
+    behind = [f"the {GROUP_NAMES[g].lower()} ({charts.fmt(v, 'points')})" for g, v in pace.items() if v >= 0]
+    charts.headline(("Haas is ahead of " + " and ".join(ahead) if ahead else "")
+                    + ("; " if ahead and behind else "")
+                    + ("Haas is behind " + " and ".join(behind) if behind else ""),
                     "Below zero, Haas is ahead of the group.")
     bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in pace.index], "part": pace.values})
     charts.show(charts.split_bar(bars, "group", "part", highlight=""))
