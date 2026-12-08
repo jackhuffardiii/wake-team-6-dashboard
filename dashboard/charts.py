@@ -13,6 +13,8 @@ Number kinds: "money" ($1,234, or $5.65 under $10), "count" (1,234),
 per start or per entry), "seconds" (1.50 s).
 """
 
+import base64
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -29,6 +31,7 @@ NEUTRAL = "#7C7C8A"
 PURPLE = "#C77DFF"
 ACCENT_TINT = "#5C1A26"  # a dark Haas red, for Haas's row in a table
 CELL_TINT = "#3A3A4A"  # a lighter panel gray, for picking out single table cells
+LAMP = "#FF1E1E"  # the starting lights: decoration only, never data (design.md, Make it yours)
 BACKGROUND = "#15151E"
 PANEL = "#1F1F2B"
 TEXT = "#F0F0F3"
@@ -38,7 +41,7 @@ FONT = "Titillium Web, sans-serif"
 # Livery chips: our own picks from each team's 2026 colors (spec Q9), keyed
 # on today's constructor_id, so a renamed team shows its colors today.
 LIVERY = {"alpine": "#FF87BC", "aston-martin": "#229971", "audi": "#B8B8C0",
-          "cadillac": "#C9A227", "ferrari": "#DC0000", "haas": ACCENT,
+          "cadillac": "#C9A227", "ferrari": "#A6051A", "haas": ACCENT,
           "mclaren": "#FF8000", "mercedes": "#00D2BE", "racing-bulls": "#6692FF",
           "red-bull": "#3671C6", "williams": "#64C4FF"}
 
@@ -272,29 +275,71 @@ def climb_arrows(df: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def starting_grid(df: pd.DataFrame, highlight: str, best: str, slot_points: dict[int, float],
-                  slots: int = 22) -> go.Figure:
-    """Average positions on the grid: a two-column starting grid, each group
-    in its slot (design.md, "Choosing a chart").
+def _car(color: str) -> str:
+    """A top-down F1 car, nose up, as an SVG data URI: front wing, nose,
+    sidepods, halo, rear wing and four wheels. Our own drawing, no team's."""
+    wheel, dark = "#0B0B10", BACKGROUND
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 100">'
+        f'<g fill="{wheel}" stroke="{TEXT_DIM}" stroke-width="0.6">'
+        '<rect x="1.5" y="18" width="8" height="15" rx="2"/><rect x="30.5" y="18" width="8" height="15" rx="2"/>'
+        '<rect x="0.5" y="68" width="9" height="18" rx="2"/><rect x="30.5" y="68" width="9" height="18" rx="2"/></g>'
+        f'<g fill="{color}">'
+        '<rect x="3" y="4" width="34" height="5" rx="1"/>'
+        '<path d="M17 7 L23 7 L24.5 40 L15.5 40 Z"/>'
+        '<path d="M12 38 L28 38 L32 58 L29 86 L11 86 L8 58 Z"/>'
+        '<rect x="5" y="88" width="30" height="7" rx="1"/></g>'
+        f'<ellipse cx="20" cy="50" rx="3.6" ry="7" fill="{dark}"/>'
+        '</svg>'
+    )
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
-    df: one row per group with `label` and `average` (unrounded). Each group
-    sits in the slot its average rounds to, or the next free one when two
-    round to the same slot; it is its own trace, named by its label, with its
-    unrounded average in `customdata`. Odd slots on the left, a little ahead,
-    as on a real grid. Every slot is labelled with `slot_points`, the points
-    a start from it is worth (a dash for a slot nobody started from).
+
+def _lights() -> str:
+    """The five starting lights, lit, as an SVG data URI (decoration; design.md, Make it yours)."""
+    lamps = "".join(f'<circle cx="{20 + 40 * i}" cy="20" r="12" fill="{LAMP}"/>' for i in range(5))
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40">'
+           f'<rect x="1" y="2" width="198" height="36" rx="8" fill="#0B0B10" stroke="{TEXT_DIM}"/>{lamps}</svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def starting_grid(df: pd.DataFrame, teams: pd.DataFrame, highlight: str, best: str,
+                  slot_points: dict[int, float], slots: int = 22) -> go.Figure:
+    """Average positions on the grid: a two-column starting grid of cars
+    (design.md, "Choosing a chart"), under the five starting lights.
+
+    teams: the 2026 teams ranked by average qualifying position (`constructor_id`,
+    `name`), best first; each takes two slots in turn and its cars are drawn in
+    its livery. df: one row per group with `label` and `average` (unrounded);
+    each group's chip sits beside the slot its average rounds to, or the next
+    free one when two round to the same slot. Each group is its own trace,
+    named by its label, with its unrounded average in `customdata`. Every slot
+    shows its number at the car's nose, then its team and `slot_points`, the
+    points a start from it is worth (a dash for a slot nobody started from),
+    in an annotation named for the slot ("P5"). Odd slots on the left, a
+    little ahead, each car behind a painted grid-box line.
     """
     def spot(slot: int) -> tuple[float, float]:
-        return (slot - 1) % 2, (slot - 1) // 2 + (0.4 if slot % 2 == 0 else 0)
+        return (slot - 1) % 2, (slot - 1) // 2 + (0.45 if slot % 2 == 0 else 0)
 
     fig = go.Figure()
+    fig.add_layout_image(source=_lights(), xref="x", yref="y", x=0.5, y=-1.15, sizex=0.9, sizey=0.6,
+                         xanchor="center", yanchor="middle", sizing="contain")
     for slot in range(1, slots + 1):
         x, y = spot(slot)
-        fig.add_shape(type="rect", x0=x - 0.45, x1=x + 0.45, y0=y - 0.35, y1=y + 0.35,
-                      line={"color": PANEL, "width": 2}, layer="below")
+        team = teams.iloc[(slot - 1) // 2] if (slot - 1) // 2 < len(teams) else None
+        color = LIVERY.get(team["constructor_id"], NEUTRAL) if team is not None else CELL_TINT
+        fig.add_shape(type="line", x0=x - 0.38, x1=x - 0.22, y0=y - 0.58, y1=y - 0.58,
+                      line={"color": TEXT_DIM, "width": 2}, layer="below")  # the painted grid box
+        fig.add_layout_image(source=_car(color), xref="x", yref="y", x=x - 0.3, y=y,
+                             sizex=0.24, sizey=0.92, xanchor="center", yanchor="middle", sizing="contain")
+        fig.add_annotation(x=x - 0.36, y=y - 0.32, text=f"<b>P{slot}</b>", showarrow=False,
+                           xanchor="right", font={"color": TEXT, "size": 13})
         worth = f"{slot_points[slot]:.2f} pts" if slot in slot_points else "—"
-        fig.add_annotation(x=x - 0.42, y=y, text=f"P{slot} · {worth}", showarrow=False, xanchor="left",
-                           font={"color": TEXT_DIM, "size": 12})
+        name = team["name"] if team is not None else "No team"
+        fig.add_annotation(x=x - 0.22, y=y - 0.16, text=f"{name} · {worth}", name=f"P{slot}",
+                           showarrow=False, xanchor="left", font={"color": TEXT_DIM, "size": 12})
+
     taken = set()
     for row in df.sort_values("average").itertuples():
         slot = max(1, round(row.average))
@@ -304,14 +349,15 @@ def starting_grid(df: pd.DataFrame, highlight: str, best: str, slot_points: dict
         x, y = spot(slot)
         color = ACCENT if row.label == highlight else PURPLE if row.label == best else NEUTRAL
         fig.add_trace(go.Scatter(
-            x=[x], y=[y], name=row.label, customdata=[[row.average]], mode="markers+text",
-            marker={"symbol": "square", "size": 14, "color": color},
+            x=[x - 0.2], y=[y + 0.2], name=row.label, customdata=[[row.average]], mode="markers+text",
+            marker={"symbol": "square", "size": 11, "color": color},
             text=[f"{row.label} {row.average:.2f}"], textposition="middle right",
+            textfont={"color": TEXT, "size": 14},
             hovertemplate=f"{row.label}: average qualifying position {row.average:.2f}<extra></extra>",
         ))
     fig.update_xaxes(visible=False, range=[-0.5, 1.5])
-    fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 0.9, -0.6])
-    return _house(fig, height=34 * ((slots + 1) // 2) + 30)
+    fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 1, -1.6])
+    return _house(fig, height=80 * ((slots + 1) // 2) + 120)
 
 
 def show(fig: go.Figure) -> None:

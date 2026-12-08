@@ -22,7 +22,7 @@ midfield (everyone outside the top four except Haas), top four.
 | # | Screen | Chart above the fold | Why | One click down | Tiles |
 |---|---|---|---|---|---|
 | 1 | Where the points go | Bars from a zero line, four parts of the 1.18 gap to the close rivals: starting position, race pace and everything else, breakdowns, crashes. Below it, "It has been done": climb arrows for the six turnarounds from 7th or 8th to 4th or 5th | Which part to fix first, in five seconds; then proof that teams in Haas's spot have climbed, and what changed | The same split against the midfield, the top-four gap, the grid-curve range note, the front-to-close-rivals line, the standings tie-out as a timing tower | Points per start (vs close rivals) · starting position cost · standings position and points (vs 6th) |
-| 2 | One-lap speed | Two ranked bar charts side by side: Q1 gap (four groups) and the count of climbs where each cause changed most | The biggest part of the gap, and that climbing teams fixed it first | Average qualifying position as a starting grid; the climb dropdown and the climbs table with its middle-year column | Q1 gap (vs close rivals) · average qualifying position (vs close rivals) · climbs where Q1 gap led |
+| 2 | One-lap speed | The starting grid of cars (Make it yours: it leads the screen, a third chart above the fold, approved by Jack Huffard), then two ranked bar charts side by side: Q1 gap (four groups) and the count of climbs where each cause changed most | The biggest part of the gap, and that climbing teams fixed it first | The climb dropdown and the climbs table with its middle-year column | Q1 gap (vs close rivals) · average qualifying position (vs close rivals) · climbs where Q1 gap led |
 | 3 | Race pace | Ranked bars of the race pace and everything else part, against the close rivals and the midfield | Shows Haas is ahead here, so it is not where the money goes | Fastest race lap gap, average finishing position and places gained, as a timing tower | Race pace part (vs close rivals) · fastest race lap gap (vs close rivals) · places gained (vs close rivals) |
 | 4 | Reliability | Two ranked bar charts side by side: mechanical failure rate with counts, and what a grid slot is worth | Haas breaks down more often but loses little, because it starts near the back | Finishing rate and incident rate as a timing tower; points lost per entry, labelled an estimate | Mechanical failure rate (vs close rivals) · grid slot worth (vs close rivals) · breakdowns part of the gap |
 | 5 | Pit lane | Ranked bars of the per-stop gap against the three groups, and a line of the per-stop gap race by race against the close rivals | The season answer, then whether it is steady | Per-race pit-lane time gap and stops per classified car, as a timing tower | Per-stop gap vs close rivals · vs midfield · vs top four |
@@ -211,7 +211,7 @@ change, with this file updated in the same commit.
 | Parts of a gap, some of them negative | Horizontal bars from a zero line: costs right, gains left; the largest cost in Haas red | `charts.split_bar` |
 | How often each item was the answer, across cases | Horizontal bars of counts, largest at the top | `charts.ranked_bar(kind="count")` |
 | Where teams moved from and to, across seasons | One row per climb with an arrow from start position to finish position, labelled with its cause (a slope chart would hide climbs that share a start and finish) | `charts.climb_arrows` |
-| Average positions on the grid | A two-column starting grid, each group in its slot | `charts.starting_grid` |
+| Average positions on the grid | A two-column starting grid of top-down cars under the five starting lights: each 2026 team takes two slots in the order of its average qualifying position, in its livery; each group's chip sits at its slot | `charts.starting_grid` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -251,11 +251,15 @@ the chart with the team before building it, and add a row here.
   membership), a small chip in its livery color sits beside its name
   (`charts.team_chip`; colors in `charts.LIVERY`, our own picks, keyed on
   today's team, so Renault shows Alpine's color). No real logos, ever.
+  The grid's cars are our own drawing in the same livery colors. Ferrari
+  is a deeper red (`#A6051A`) than Haas red, so only Haas reads as Haas.
 - Titillium Web for headlines and numbers.
 - A category keeps the same color on every chart.
 - Color never carries a meaning alone: the headline or a label says it too.
-- Nothing decorative beyond the checkered strip: no 3-D, no background
-  images, gridlines only where reading a value needs them.
+- Nothing decorative beyond the checkered strip and, from Make it yours,
+  the five starting lights over the screen 2 grid (a lamp red, `#FF1E1E`,
+  that never marks data): no 3-D, no background images, gridlines only
+  where reading a value needs them.
 
 ### When there is nothing to show
 
