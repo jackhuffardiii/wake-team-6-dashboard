@@ -12,7 +12,8 @@ import pandas as pd
 import streamlit as st
 
 from dashboard import charts, db, metrics
-from views import placeholders, screen_climbed, screen_points, screen_reliability
+from views import (screen_climbed, screen_pit_lane, screen_points, screen_race_pace,
+                   screen_reliability)
 
 st.set_page_config(page_title="Haas 2027 budget", layout="wide")
 
@@ -25,8 +26,9 @@ def load_rounds() -> pd.DataFrame:
 pages = [
     st.Page(screen_points.screen_points, title="1. Where the points go", url_path="points", default=True),
     st.Page(screen_climbed.screen_speed, title="2. One-lap speed", url_path="speed"),
+    st.Page(screen_race_pace.screen_race_pace, title="3. Race pace", url_path="race-pace"),
     st.Page(screen_reliability.screen_reliability, title="4. Reliability", url_path="reliability"),
-    st.Page(placeholders.screen_pit_lane, title="5. Pit lane", url_path="pit-lane"),
+    st.Page(screen_pit_lane.screen_pit_lane, title="5. Pit lane", url_path="pit-lane"),
 ]
 page = st.navigation(pages)
 charts.checkered_strip(st.sidebar)

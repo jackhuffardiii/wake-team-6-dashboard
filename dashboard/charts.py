@@ -136,15 +136,16 @@ def ranked_bar(
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
 
-def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points") -> go.Figure:
+def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points",
+              highlight: str | None = None) -> go.Figure:
     """Parts of a gap, some of them negative: bars from a zero line.
 
     Costs run right of zero, gains left, largest cost on top. The largest
-    cost gets the accent color; the other parts stay neutral. Each bar
+    cost (or the `highlight` item) gets the accent color; the rest stay neutral. Each bar
     carries its value, and a thin line marks zero.
     """
     data = df.sort_values(value, ascending=False)
-    focus = data.iloc[0][label]
+    focus = highlight if highlight is not None else data.iloc[0][label]
     colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
     d3 = _D3[_kind(kind, data[value].abs().max())]
     unit = _SUFFIX.get(kind, "")
