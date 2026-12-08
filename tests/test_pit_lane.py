@@ -10,6 +10,7 @@ round option comes later, in #27).
 """
 
 import pandas as pd
+import pytest
 
 from dashboard.metrics import (
     pit_stop_gap_by_race,
@@ -29,22 +30,32 @@ LATEST_RACE_ID = """(
       AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
     ORDER BY r."round" DESC LIMIT 1)"""
 
+# The same, cut off at the "Through round" value `:rnd` (Issue #27).
+RACE_AT_ROUND = """(
+    SELECT r."id" FROM "race" r
+    WHERE r."year" = 2026 AND r."round" <= :rnd
+      AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
+    ORDER BY r."round" DESC LIMIT 1)"""
 
-def _group_of(engine) -> dict:
-    """Constructor -> the groups it belongs to, from the standings after the latest round.
+# Each reconciliation runs at the default (12) and at two past rounds.
+ROUNDS = [1, 6, 12]
+
+
+def _group_of(engine, rnd=12) -> dict:
+    """Constructor -> the groups it belongs to, from the standings after round `rnd`.
 
     A close-rivals or other-midfield team is also in the midfield, so those
     constructors map to two names.
     """
     st = read_sql(engine, f"""
         SELECT "constructor_id", "position_number" AS p
-        FROM "race_constructor_standing" WHERE "race_id" = {LATEST_RACE_ID}""")
+        FROM "race_constructor_standing" WHERE "race_id" = {RACE_AT_ROUND}""", {"rnd": rnd})
     pos = dict(zip(st["constructor_id"], st["p"]))
     starters = read_sql(engine, """
         SELECT DISTINCT rr."constructor_id"
         FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
-        WHERE r."year" = 2026
-          AND rr."position_text" NOT IN ('DNQ','DNPQ','DNS','DNP','EX')""")
+        WHERE r."year" = 2026 AND r."round" <= :rnd
+          AND rr."position_text" NOT IN ('DNQ','DNPQ','DNS','DNP','EX')""", {"rnd": rnd})
     out = {}
     for c in starters["constructor_id"]:
         p = pos.get(c)
@@ -59,21 +70,22 @@ def _group_of(engine) -> dict:
     return out
 
 
-def _stops(engine) -> pd.DataFrame:
-    """Every 2026 pit stop, one row each, with the race round."""
+def _stops(engine, rnd=12) -> pd.DataFrame:
+    """Every 2026 pit stop up to round `rnd`, one row each, with the race round."""
     return read_sql(engine, """
         SELECT ps."race_id", r."round", ps."driver_id", ps."constructor_id",
                ps."time_millis"::float8 AS ms
         FROM "pit_stop" ps JOIN "race" r ON r."id" = ps."race_id"
-        WHERE r."year" = 2026""")
+        WHERE r."year" = 2026 AND r."round" <= :rnd""", {"rnd": rnd})
 
 
-def _classified(engine) -> pd.DataFrame:
-    """Every 2026 classified result (a finishing position), one row each."""
+def _classified(engine, rnd=12) -> pd.DataFrame:
+    """Every 2026 classified result (a finishing position) up to round `rnd`, one row each."""
     return read_sql(engine, """
         SELECT rr."race_id", r."round", rr."driver_id", rr."constructor_id"
         FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
-        WHERE r."year" = 2026 AND rr."position_number" IS NOT NULL""")
+        WHERE r."year" = 2026 AND r."round" <= :rnd
+          AND rr."position_number" IS NOT NULL""", {"rnd": rnd})
 
 
 def _tag(df: pd.DataFrame, groups: dict) -> pd.DataFrame:
@@ -82,9 +94,9 @@ def _tag(df: pd.DataFrame, groups: dict) -> pd.DataFrame:
     return df.explode("g")
 
 
-def _expected_stop_gap(engine) -> pd.DataFrame:
+def _expected_stop_gap(engine, rnd=12) -> pd.DataFrame:
     """Per race and group: Haas's median stop minus the group's, in seconds."""
-    s = _tag(_stops(engine), _group_of(engine))
+    s = _tag(_stops(engine, rnd), _group_of(engine, rnd))
     med = s.groupby(["race_id", "round", "g"])["ms"].median().unstack("g")
     rows = []
     for g in COMPARISON:
@@ -95,15 +107,15 @@ def _expected_stop_gap(engine) -> pd.DataFrame:
             .sort_values(["round", "group"]).reset_index(drop=True))
 
 
-def _expected_time_gap(engine) -> pd.DataFrame:
+def _expected_time_gap(engine, rnd=12) -> pd.DataFrame:
     """Per race and group: Haas's pit-lane seconds per classified car minus the group's.
 
     Total stop time of the classified cars (a classified car with no stops
     adds 0), divided by the number of classified cars.
     """
-    groups = _group_of(engine)
-    cars = _tag(_classified(engine), groups)
-    stops = _stops(engine).groupby(["race_id", "driver_id"])["ms"].sum()
+    groups = _group_of(engine, rnd)
+    cars = _tag(_classified(engine, rnd), groups)
+    stops = _stops(engine, rnd).groupby(["race_id", "driver_id"])["ms"].sum()
     cars["total"] = [stops.get((r, d), 0.0) for r, d in zip(cars["race_id"], cars["driver_id"])]
     per_car = cars.groupby(["race_id", "round", "g"])["total"].mean().unstack("g") / 1000
     rows = []
@@ -121,25 +133,28 @@ def _by_group(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---- Reconciliation: each figure equals an independent calculation --------
 
-def test_ac11_stop_gap_by_race_reconciles_to_raw_stops(engine):
-    want = _expected_stop_gap(engine)
-    got = pit_stop_gap_by_race(engine).sort_values(["round", "group"]).reset_index(drop=True)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac11_stop_gap_by_race_reconciles_to_raw_stops(engine, rnd):
+    want = _expected_stop_gap(engine, rnd)
+    got = pit_stop_gap_by_race(engine, through_round=rnd).sort_values(["round", "group"]).reset_index(drop=True)
     assert len(got) == len(want)
     assert list(got["race_id"]) == list(want["race_id"])
     assert list(got["group"]) == list(want["group"])
     assert (got["gap_seconds"].astype(float) - want["gap"]).abs().max() < 1e-6
 
 
-def test_ac11_stop_gap_season_mean_reconciles_to_raw_stops(engine):
-    want = _expected_stop_gap(engine).groupby("group")["gap"].agg(["mean", "size"]).reindex(COMPARISON)
-    got = _by_group(pit_stop_gap_season(engine))
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac11_stop_gap_season_mean_reconciles_to_raw_stops(engine, rnd):
+    want = _expected_stop_gap(engine, rnd).groupby("group")["gap"].agg(["mean", "size"]).reindex(COMPARISON)
+    got = _by_group(pit_stop_gap_season(engine, through_round=rnd))
     assert (got["gap_seconds"].astype(float) - want["mean"]).abs().max() < 1e-6
     assert list(got["races"].astype(int)) == list(want["size"])
 
 
-def test_ac13_time_gap_by_race_reconciles_to_raw_stops(engine):
-    want = _expected_time_gap(engine)
-    got = pit_time_gap_by_race(engine).sort_values(["round", "group"]).reset_index(drop=True)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac13_time_gap_by_race_reconciles_to_raw_stops(engine, rnd):
+    want = _expected_time_gap(engine, rnd)
+    got = pit_time_gap_by_race(engine, through_round=rnd).sort_values(["round", "group"]).reset_index(drop=True)
     assert len(got) == len(want)
     assert list(got["race_id"]) == list(want["race_id"])
     assert list(got["group"]) == list(want["group"])
@@ -148,20 +163,22 @@ def test_ac13_time_gap_by_race_reconciles_to_raw_stops(engine):
     assert (got["gap_seconds"].astype(float) - want["gap"]).abs().max() < 1e-6
 
 
-def test_ac13_time_gap_season_mean_reconciles_to_raw_stops(engine):
-    want = _expected_time_gap(engine).groupby("group")["gap"].agg(["mean", "size"]).reindex(COMPARISON)
-    got = _by_group(pit_time_gap_season(engine))
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac13_time_gap_season_mean_reconciles_to_raw_stops(engine, rnd):
+    want = _expected_time_gap(engine, rnd).groupby("group")["gap"].agg(["mean", "size"]).reindex(COMPARISON)
+    got = _by_group(pit_time_gap_season(engine, through_round=rnd))
     assert (got["gap_seconds"].astype(float) - want["mean"]).abs().max() < 1e-6
     assert list(got["races"].astype(int)) == list(want["size"])
 
 
-def test_ac14_stops_per_car_reconcile_to_raw_stops(engine):
-    groups = _group_of(engine)
-    cars = _tag(_classified(engine), groups)
-    stops = _stops(engine).groupby(["race_id", "driver_id"]).size()
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac14_stops_per_car_reconcile_to_raw_stops(engine, rnd):
+    groups = _group_of(engine, rnd)
+    cars = _tag(_classified(engine, rnd), groups)
+    stops = _stops(engine, rnd).groupby(["race_id", "driver_id"]).size()
     cars["n"] = [int(stops.get((r, d), 0)) for r, d in zip(cars["race_id"], cars["driver_id"])]
     want = cars.groupby("g").agg(stops=("n", "sum"), starts=("n", "size")).reindex(GROUPS)
-    got = stops_per_classified_car(engine).set_index("group").reindex(GROUPS)
+    got = stops_per_classified_car(engine, through_round=rnd).set_index("group").reindex(GROUPS)
     assert list(got.index) == GROUPS
     assert list(got["stops"].astype(int)) == list(want["stops"])
     assert list(got["classified_starts"].astype(int)) == list(want["starts"])

@@ -9,6 +9,7 @@ AC-8, AC-9 and AC-10.
 """
 
 import pandas as pd
+import pytest
 
 from dashboard.metrics import points_lost_to_failures, read_sql, reliability_rates
 
@@ -21,9 +22,19 @@ LATEST_RACE_ID = """(
       AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
     ORDER BY r."round" DESC LIMIT 1)"""
 
+# The same, cut off at the "Through round" value `:rnd` (Issue #27).
+RACE_AT_ROUND = """(
+    SELECT r."id" FROM "race" r
+    WHERE r."year" = 2026 AND r."round" <= :rnd
+      AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
+    ORDER BY r."round" DESC LIMIT 1)"""
 
-def _entries(engine) -> pd.DataFrame:
-    """Every 2026 race entry (a start or a DNS), tagged with its group(s).
+# Each reconciliation runs at the default (12) and at two past rounds.
+ROUNDS = [1, 6, 12]
+
+
+def _entries(engine, rnd=12) -> pd.DataFrame:
+    """Every 2026 race entry (a start or a DNS) up to round `rnd`, tagged with its group(s).
 
     A car in the close rivals appears twice, once as `close_rivals` and once
     as `midfield`, because the midfield holds the close rivals too.
@@ -33,11 +44,11 @@ def _entries(engine) -> pd.DataFrame:
                rr."reason_retired", rr."grid_position_number" AS grid,
                COALESCE(rr."points", 0)::float8 AS pts
         FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
-        WHERE r."year" = 2026
-          AND rr."position_text" NOT IN ('DNQ','DNPQ','DNP','EX')""")
+        WHERE r."year" = 2026 AND r."round" <= :rnd
+          AND rr."position_text" NOT IN ('DNQ','DNPQ','DNP','EX')""", {"rnd": rnd})
     st = read_sql(engine, f"""
         SELECT "constructor_id", "position_number" AS p
-        FROM "race_constructor_standing" WHERE "race_id" = {LATEST_RACE_ID}""")
+        FROM "race_constructor_standing" WHERE "race_id" = {RACE_AT_ROUND}""", {"rnd": rnd})
     pos = dict(zip(st["constructor_id"], st["p"]))
 
     def group(c):
@@ -74,15 +85,16 @@ def _by_group(df: pd.DataFrame, how: str, column: str | None = None) -> pd.Serie
     return getattr(grouped, how)().reindex(GROUPS).astype(float)
 
 
-def _result(fn, engine) -> pd.DataFrame:
-    return fn(engine).set_index("group").reindex(GROUPS)
+def _result(fn, engine, rnd=None) -> pd.DataFrame:
+    return fn(engine, through_round=rnd).set_index("group").reindex(GROUPS)
 
 
 # ---- Reconciliation: each figure equals an independent calculation --------
 
-def test_ac8_reliability_rates_reconcile_to_raw_rows(engine):
-    e = _entries(engine)
-    got = _result(reliability_rates, engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac8_reliability_rates_reconcile_to_raw_rows(engine, rnd):
+    e = _entries(engine, rnd)
+    got = _result(reliability_rates, engine, rnd)
     entries = _by_group(e, "size")
     for col, flag in [("mechanical_failures", "mechanical"), ("incidents", "incident")]:
         assert (got[col].astype(float) == _by_group(e, "sum", flag)).all(), col
@@ -92,9 +104,10 @@ def test_ac8_reliability_rates_reconcile_to_raw_rows(engine):
         assert ((got[rate].astype(float) - expected).abs() < 1e-9).all(), rate
 
 
-def test_ac10_points_lost_reconcile_to_raw_rows(engine):
-    e = _entries(engine)
-    got = _result(points_lost_to_failures, engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac10_points_lost_reconcile_to_raw_rows(engine, rnd):
+    e = _entries(engine, rnd)
+    got = _result(points_lost_to_failures, engine, rnd)
     assert (got["entries"].astype(float) == _by_group(e, "size")).all()
     assert (got["mechanical_failures"].astype(float) == _by_group(e, "sum", "mechanical")).all()
     lost = _by_group(e, "sum", "lost")

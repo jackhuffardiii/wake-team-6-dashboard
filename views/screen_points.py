@@ -21,25 +21,25 @@ PART_NAMES = {"starting_position_cost": "Starting position",
 
 
 # One cached loader for the whole screen: every figure comes from the server
-# once per ten minutes, however many people open the page.
+# once per ten minutes for each round, however many people open the page.
 @st.cache_data(ttl=600)
-def load_screen_1() -> dict[str, pd.DataFrame]:
-    engine = db.get_engine()
+def load_screen_1(through_round: int) -> dict[str, pd.DataFrame]:
+    engine, r = db.get_engine(), through_round
     return {
-        "per_start": metrics.points_per_start(engine),
-        "split": metrics.points_gap_split(engine),
-        "split_2025": metrics.points_gap_split(engine, first_year=2025),
-        "split_2022": metrics.points_gap_split(engine, first_year=2022),
-        "tie_out": metrics.standings_tie_out(engine),
-        "groups": metrics.comparison_groups(engine),
-        "names": metrics.constructor_names(engine),
-        "front_gap": metrics.front_to_close_rivals_gap(engine),
-        "qualifying": metrics.average_qualifying_position(engine),
-        "q1_gap": metrics.q1_gap_to_fastest(engine),
-        "finishing": metrics.average_finishing_position(engine),
-        "places": metrics.average_places_gained(engine),
-        "finish_rate": metrics.finishing_rate(engine),
-        "lap_gap": metrics.fastest_lap_gap(engine),
+        "per_start": metrics.points_per_start(engine, through_round=r),
+        "split": metrics.points_gap_split(engine, through_round=r),
+        "split_2025": metrics.points_gap_split(engine, first_year=2025, through_round=r),
+        "split_2022": metrics.points_gap_split(engine, first_year=2022, through_round=r),
+        "tie_out": metrics.standings_tie_out(engine, through_round=r),
+        "groups": metrics.comparison_groups(engine, through_round=r),
+        "names": metrics.constructor_names(engine, through_round=r),
+        "front_gap": metrics.front_to_close_rivals_gap(engine, through_round=r),
+        "qualifying": metrics.average_qualifying_position(engine, through_round=r),
+        "q1_gap": metrics.q1_gap_to_fastest(engine, through_round=r),
+        "finishing": metrics.average_finishing_position(engine, through_round=r),
+        "places": metrics.average_places_gained(engine, through_round=r),
+        "finish_rate": metrics.finishing_rate(engine, through_round=r),
+        "lap_gap": metrics.fastest_lap_gap(engine, through_round=r),
     }
 
 
@@ -58,7 +58,8 @@ def _split_chart(row: pd.Series) -> None:
 
 
 def screen_points() -> None:
-    d = load_screen_1()
+    through_round = st.session_state["through_round"]  # the sidebar slider, set in streamlit_app.py
+    d = load_screen_1(through_round)
     per_start = d["per_start"].set_index("group")["points_per_start"]
     split = d["split"].set_index("group")
     close, mid, top = split.loc["close_rivals"], split.loc["midfield"], split.loc["top_four"]
@@ -69,17 +70,23 @@ def screen_points() -> None:
     groups = d["groups"].set_index("constructor_id")
     standings = d["tie_out"].set_index("constructor_id")["standings_points"]
     haas_position = int(groups.loc["haas", "position_number"])
-    sixth_id = groups.index[groups["position_number"] == 6][0]
+    # Compare with 6th; when Haas is 6th or higher (early rounds), with the team just above.
+    target = 6 if haas_position > 6 else max(haas_position - 1, 1)
+    ahead_id = groups.index[groups["position_number"] == target][0]
     close_names = ", ".join(names[c] for c in groups.index[groups["group"] == "close_rivals"])
     group_note = (f"Close rivals: positions 5 to 8 except Haas ({close_names}). Midfield: every "
-                  "team outside the top four except Haas. 2026 season so far.")
+                  f"team outside the top four except Haas. 2026, through round {through_round}.")
 
     st.title("Where the points go")
 
     # Headline and the four tiles
     cost, gap = float(close["starting_position_cost"]), float(close["gap"])
-    takeaway = f"Starting position costs Haas {_two_places(cost)} points per start against its close rivals"
-    takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
+    if gap < 0:  # early rounds: Haas ahead of its close rivals
+        takeaway = (f"Haas scores {_two_places(-gap)} more points per start than its close rivals; "
+                    f"starting position {'costs' if cost > 0 else 'adds'} {_two_places(abs(cost))}")
+    else:
+        takeaway = f"Starting position costs Haas {_two_places(cost)} points per start against its close rivals"
+        takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
     takeaway += "; race pace is ahead." if close["race_pace_cost"] < 0 else "."
     charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
     charts.kpi_row([
@@ -90,8 +97,8 @@ def screen_points() -> None:
         {"label": "Q1 gap to fastest", "value": q1["haas"], "kind": "seconds",
          "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "inverse"},
         {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
-         "delta": standings[sixth_id] - standings["haas"],
-         "versus": f"pts behind 6th ({names[sixth_id]})", "delta_color": "inverse"},
+         "delta": standings[ahead_id] - standings["haas"],
+         "versus": f"pts behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "inverse"},
     ])
 
     # The gap and its three parts, against the close rivals and the midfield

@@ -8,6 +8,7 @@ The acceptance tests check the figures spec.md gives for AC-1 to AC-4 and AC-22.
 """
 
 import pandas as pd
+import pytest
 
 from dashboard.metrics import (
     average_finishing_position,
@@ -21,22 +22,26 @@ from dashboard.metrics import (
 
 GROUPS = ["haas", "close_rivals", "midfield", "top_four"]
 
+# The latest 2026 round with results, up to the "Through round" value `:rnd`.
 LATEST_RACE_ID = """(
     SELECT r."id" FROM "race" r
-    WHERE r."year" = 2026
+    WHERE r."year" = 2026 AND r."round" <= :rnd
       AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
     ORDER BY r."round" DESC LIMIT 1)"""
 
-# 2026 rounds that have results ("season so far").
+# 2026 rounds that have results ("season so far"), up to round `:rnd`.
 SEASON_RACES = """(
     SELECT r."id" FROM "race" r
-    WHERE r."year" = 2026
+    WHERE r."year" = 2026 AND r."round" <= :rnd
       AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id"))"""
+
+# Each reconciliation runs at the default (12) and at two past rounds (Issue #27).
+ROUNDS = [1, 6, 12]
 
 NOT_A_START = "('DNQ','DNPQ','DNS','DNP','EX')"
 
 
-def _team_group(engine) -> dict:
+def _team_group(engine, rnd) -> dict:
     """constructor_id -> 'haas' | 'close_rivals' | 'other_midfield' | 'top_four'.
 
     Read from the standings after the latest round: 1-4 top four, 5-8 close
@@ -45,10 +50,10 @@ def _team_group(engine) -> dict:
     starters = read_sql(engine, f"""
         SELECT DISTINCT rr."constructor_id" FROM "race_result" rr
         WHERE rr."race_id" IN {SEASON_RACES}
-          AND rr."position_text" NOT IN {NOT_A_START}""")["constructor_id"]
+          AND rr."position_text" NOT IN {NOT_A_START}""", {"rnd": rnd})["constructor_id"]
     st = read_sql(engine, f"""
         SELECT "constructor_id", "position_number" FROM "race_constructor_standing"
-        WHERE "race_id" = {LATEST_RACE_ID}""")
+        WHERE "race_id" = {LATEST_RACE_ID}""", {"rnd": rnd})
     pos = dict(zip(st["constructor_id"], st["position_number"]))
     out = {}
     for c in starters:
@@ -64,10 +69,10 @@ def _team_group(engine) -> dict:
     return out
 
 
-def _tag(df: pd.DataFrame, engine) -> pd.DataFrame:
+def _tag(df: pd.DataFrame, engine, rnd) -> pd.DataFrame:
     """Add one row per car per group it belongs to (the midfield holds the
     close rivals as well as the rest of the midfield)."""
-    team = _team_group(engine)
+    team = _team_group(engine, rnd)
     df = df.copy()
     df["g"] = df["constructor_id"].map(team)
     df = df[df["g"].notna()]
@@ -80,75 +85,82 @@ def _by_group(df: pd.DataFrame, column: str, how: str = "mean") -> pd.Series:
     return getattr(df.groupby("g")[column], how)().reindex(GROUPS).astype(float)
 
 
-def _result(fn, engine) -> pd.DataFrame:
-    return fn(engine).set_index("group").reindex(GROUPS)
+def _result(fn, engine, rnd=None) -> pd.DataFrame:
+    return fn(engine, through_round=rnd).set_index("group").reindex(GROUPS)
 
 
-def _starts(engine) -> pd.DataFrame:
+def _starts(engine, rnd) -> pd.DataFrame:
     rows = read_sql(engine, f"""
         SELECT "constructor_id", "position_number" AS pos, "positions_gained" AS gained
         FROM "race_result"
-        WHERE "race_id" IN {SEASON_RACES} AND "position_text" NOT IN {NOT_A_START}""")
-    return _tag(rows, engine)
+        WHERE "race_id" IN {SEASON_RACES} AND "position_text" NOT IN {NOT_A_START}""",
+        {"rnd": rnd})
+    return _tag(rows, engine, rnd)
 
 
-def _gap_rows(engine, table: str, column: str) -> pd.DataFrame:
+def _gap_rows(engine, table: str, column: str, rnd) -> pd.DataFrame:
     """Each car's seconds behind the fastest car of its race, from raw rows."""
     rows = read_sql(engine, f"""
         SELECT "race_id", "constructor_id", "{column}" AS t FROM "{table}"
-        WHERE "race_id" IN {SEASON_RACES} AND "{column}" IS NOT NULL""")
+        WHERE "race_id" IN {SEASON_RACES} AND "{column}" IS NOT NULL""", {"rnd": rnd})
     rows["t"] = rows["t"].astype(float)
     rows["gap"] = (rows["t"] - rows.groupby("race_id")["t"].transform("min")) / 1000
-    return _tag(rows, engine)
+    return _tag(rows, engine, rnd)
 
 
 # ---- Reconciliation: each figure equals an independent calculation --------
 
-def test_ac1_average_qualifying_position_reconciles_to_raw_rows(engine):
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac1_average_qualifying_position_reconciles_to_raw_rows(engine, rnd):
     rows = read_sql(engine, f"""
         SELECT "constructor_id", "position_number" AS pos FROM "qualifying_result"
-        WHERE "race_id" IN {SEASON_RACES} AND "position_number" IS NOT NULL""")
-    raw = _tag(rows, engine)
-    got = _result(average_qualifying_position, engine)
+        WHERE "race_id" IN {SEASON_RACES} AND "position_number" IS NOT NULL""", {"rnd": rnd})
+    raw = _tag(rows, engine, rnd)
+    got = _result(average_qualifying_position, engine, rnd)
     assert (got["average_position"].astype(float) - _by_group(raw, "pos")).abs().max() < 1e-9
     assert (got["cars"].astype(int) == raw.groupby("g").size().reindex(GROUPS)).all()
 
 
-def test_ac2_q1_gap_reconciles_to_raw_rows(engine):
-    raw = _gap_rows(engine, "qualifying_result", "q1_millis")
-    got = _result(q1_gap_to_fastest, engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac2_q1_gap_reconciles_to_raw_rows(engine, rnd):
+    raw = _gap_rows(engine, "qualifying_result", "q1_millis", rnd)
+    got = _result(q1_gap_to_fastest, engine, rnd)
     assert (got["gap_seconds"].astype(float) - _by_group(raw, "gap")).abs().max() < 1e-9
     assert (got["cars"].astype(int) == raw.groupby("g").size().reindex(GROUPS)).all()
 
 
-def test_ac3_average_finishing_position_reconciles_to_raw_rows(engine):
-    raw = _starts(engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac3_average_finishing_position_reconciles_to_raw_rows(engine, rnd):
+    raw = _starts(engine, rnd)
     raw = raw[raw["pos"].notna()]
-    got = _result(average_finishing_position, engine)
+    got = _result(average_finishing_position, engine, rnd)
     assert (got["average_position"].astype(float) - _by_group(raw, "pos")).abs().max() < 1e-9
     assert (got["starts"].astype(int) == raw.groupby("g").size().reindex(GROUPS)).all()
 
 
-def test_ac3_average_places_gained_reconciles_to_raw_rows(engine):
-    raw = _starts(engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac3_average_places_gained_reconciles_to_raw_rows(engine, rnd):
+    raw = _starts(engine, rnd)
     raw = raw[raw["pos"].notna()]
-    got = _result(average_places_gained, engine)
+    got = _result(average_places_gained, engine, rnd)
     assert (got["average_places_gained"].astype(float) - _by_group(raw, "gained")).abs().max() < 1e-9
     assert (got["starts"].astype(int) == raw.groupby("g").size().reindex(GROUPS)).all()
 
 
-def test_ac4_finishing_rate_reconciles_to_raw_rows(engine):
-    raw = _starts(engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac4_finishing_rate_reconciles_to_raw_rows(engine, rnd):
+    raw = _starts(engine, rnd)
     raw["done"] = raw["pos"].notna().astype(int)
-    got = _result(finishing_rate, engine)
+    got = _result(finishing_rate, engine, rnd)
     assert (got["starts"].astype(int) == raw.groupby("g").size().reindex(GROUPS)).all()
     assert (got["classified"].astype(int) == _by_group(raw, "done", "sum")).all()
     assert (got["finishing_rate"].astype(float) - _by_group(raw, "done")).abs().max() < 1e-9
 
 
-def test_ac22_fastest_lap_gap_reconciles_to_raw_rows(engine):
-    raw = _gap_rows(engine, "fastest_lap", "time_millis")
-    got = _result(fastest_lap_gap, engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac22_fastest_lap_gap_reconciles_to_raw_rows(engine, rnd):
+    raw = _gap_rows(engine, "fastest_lap", "time_millis", rnd)
+    got = _result(fastest_lap_gap, engine, rnd)
     assert (got["gap_seconds"].astype(float) - _by_group(raw, "gap")).abs().max() < 1e-9
     assert (got["laps"].astype(int) == raw.groupby("g").size().reindex(GROUPS)).all()
 
