@@ -1,4 +1,4 @@
-"""Issue #24: screen 2, "Reliability" (design.md, screen 2; spec AC-8 to AC-10).
+"""Issue #24: screen 2, "Reliability" (design.md, screen 2; spec AC-8 to AC-10, AC-27).
 
 Each test opens the real app on screen 2 in Streamlit's test harness, as a
 viewer would, and reads what is on screen. Acceptance tests check the figures
@@ -18,8 +18,11 @@ What the tests expect the screen to look like (design.md, screen 2):
     "4.2% (1 of 24)".
 """
 
+import json
 import re
 from pathlib import Path
+
+import plotly.io as pio
 
 import pytest
 from streamlit.proto.Metric_pb2 import Metric as MetricProto
@@ -27,6 +30,7 @@ from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
 from conftest import scalar
+from test_points_gap import _independent_split
 from test_reliability import _entries
 from test_screen_points import _bars, _block_with, _figures, _table, _tile, _unpack
 
@@ -181,3 +185,64 @@ def test_design_tile_colors_red_where_haas_is_worse_green_where_better(screen):
     assert _tile(screen, "mechanical").proto.color == MetricProto.RED
     assert _tile(screen, "incident").proto.color == MetricProto.RED
     assert _tile(screen, "points lost").proto.color == MetricProto.GREEN
+
+
+# ---- AC-27: why Haas loses few points to failures ----------------------------
+# Each group's mean expected points from its grid slots sits beside the points
+# lost, and one sentence gives Haas's failure rate at the close rivals' slots.
+
+GRID_SLOT_VALUE = {"Haas": 0.85, "Close rivals": 2.26, "Midfield": 1.37, "Top four": 10.96}
+
+
+def _is_grid_slot_chart(bars: dict) -> bool:
+    return set(bars) == set(GRID_SLOT_VALUE) and f"{bars['Top four']:.2f}" == "10.96"
+
+
+def _grid_slot_bars(app) -> dict:
+    for fig in _figures(app):
+        if _is_grid_slot_chart(_bars(fig)):
+            return _bars(fig)
+    pytest.fail(f"no bar chart of grid-slot value on screen; charts: {[_bars(f) for f in _figures(app)]}")
+
+
+def _column_charts(column) -> list[dict]:
+    return [_bars(pio.from_json(json.dumps(json.loads(e.proto.spec)))) for e in column.get("plotly_chart")]
+
+
+def test_ac27_grid_slot_value_bars(screen):
+    bars = _grid_slot_bars(screen)
+    assert {g: f"{v:.2f}" for g, v in bars.items()} == {g: f"{v:.2f}" for g, v in GRID_SLOT_VALUE.items()}
+
+
+def test_ac27_grid_slot_value_sits_beside_points_lost(screen):
+    """The two charts are in neighbouring columns of one row."""
+    cols = list(screen.columns)
+    for left, right in zip(cols, cols[1:]):
+        lc, rc = _column_charts(left), _column_charts(right)
+        if any(set(b) == set(POINTS_LOST) and f"{b['Top four']:.2f}" == "0.92" for b in lc) \
+                and any(_is_grid_slot_chart(b) for b in rc):
+            return
+    pytest.fail("the grid-slot value chart should sit in the column beside the points lost chart")
+
+
+def test_ac27_states_haas_failure_cost_at_close_rivals_slots(screen):
+    block = _block_with(screen, "0.28", "0.19", "close rivals", "12.5%")
+    assert block, "screen 2 should state Haas's 12.5% failure rate would cost 0.28 at the close rivals' slots, against their 0.19"
+    assert "estimate" in block.lower(), f"the 0.28 should be labelled an estimate: {block!r}"
+
+
+def test_ac27_grid_slot_value_reconciles_to_raw_rows(screen, engine):
+    split = _independent_split(engine)[0]
+    want = {"Haas": split["close_rivals"]["haas_expected"],
+            **{NAMES[g]: split[g]["group_expected"] for g in ("close_rivals", "midfield", "top_four")}}
+    bars = _grid_slot_bars(screen)
+    for group, value in want.items():
+        assert abs(bars[group] - value) < 1e-9, (group, bars[group], value)
+
+
+def test_ac27_failure_cost_sentence_reconciles_to_raw_rows(screen, engine):
+    raw, split = _independent(engine), _independent_split(engine)[0]
+    haas, close = raw["Haas"], raw["Close rivals"]
+    cost = haas["mechanical"] / haas["entries"] * split["close_rivals"]["group_expected"]
+    block = _block_with(screen, f"{cost:.2f}", f"{close['lost']:.2f}", "close rivals")
+    assert block, f"no sentence on screen gives {cost:.2f} against {close['lost']:.2f}"
