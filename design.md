@@ -76,13 +76,16 @@ Through round  [====|] 12   | rivals' 9.7%, but failures cost only 0.07 points p
                             | [12.5%              ] [0.07               ] [4.2%              ]
                             | [+2.8% vs close     ] [-0.12 vs close     ] [+2.8% vs close    ]
                             |
-                            | -- Failures cost Haas less than its rivals, as an estimate ----
-                            |  Top four   ########## 0.92
-                            |  Close      ## 0.19
-                            |  Midfield   ## 0.15
-                            |  Haas       # 0.07
+                            | -- Failures cost Haas little because it starts near the back --
+                            |  Points lost / entry         | What a grid slot is worth
+                            |  Top four  ########## 0.92   |  Top four  ########## 10.96
+                            |  Close     ## 0.19           |  Close     ## 2.26
+                            |  Midfield  ## 0.15           |  Midfield  # 1.37
+                            |  Haas      # 0.07            |  Haas      # 0.85
                             |  Labelled: estimate, expected points from the grid slot
-                            |  Framed question 4 · ranked bars
+                            |  At the close rivals' grid slots, Haas's 12.5% failure rate
+                            |  would cost 0.28 points per entry, against their 0.19 (AC-27)
+                            |  Framed question 4 · two ranked bars side by side
                             |
                             | -- Haas fails more often than the close rivals and top four --
                             |  Midfield   ########## 19.4%  (28 of 144)
