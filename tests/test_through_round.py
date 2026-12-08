@@ -1,14 +1,15 @@
-"""Issue #27: the "Through round" slider on screens 1 to 3 (spec filters, AC-7).
+"""Issue #27, widened in #46: the "Through round" slider on screens 1 to 5
+(spec filters, AC-7; widening approved by Jack Huffard, 7 December 2026).
 
-The slider sits in the sidebar of screens 1 to 3, runs from round 1 to the
+The slider sits in the sidebar of every screen, runs from round 1 to the
 latest 2026 round with results and starts there. Moving it re-reads every
 figure on the screen after that round, the comparison groups included.
 
 Each test loads the real app in Streamlit's test harness and moves the slider
 as a viewer would. AC-7 is checked on screen 1 for every round: the groups and
 standings totals on screen equal `race_constructor_standing` after that round.
-Screens 2 and 3 are checked to load at rounds 1, 6 and 12; their figures
-reconcile at those rounds in test_reliability.py and test_pit_lane.py.
+Screens 2 to 5 are checked to load at rounds 1, 6 and 12; one figure on each
+reconciles at round 6 in test_restructure_screens.py (AC-32).
 """
 
 import re
@@ -18,7 +19,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
-from conftest import scalar
+from conftest import open_screen, scalar
 from dashboard.metrics import read_sql, rounds_with_results
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,14 +31,9 @@ RACE_AT_ROUND = """(
     ORDER BY r."round" DESC LIMIT 1)"""
 
 
-def _open(page: str | None = None) -> AppTest:
+def _open(page: str = "points") -> AppTest:
     """The app as a viewer opens it; `page` is a url_path from streamlit_app.py."""
-    app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=180)
-    if page:
-        app._page_hash = calc_hash(page)
-    app.run()
-    assert not app.exception, [e.value for e in app.exception]
-    return app
+    return open_screen(page)
 
 
 def _slider(app: AppTest):
@@ -88,16 +84,15 @@ def test_slider_runs_from_round_1_to_the_latest_and_starts_there(screen1):
     assert (slider.min, slider.max, slider.value) == (1, 12, 12)
 
 
-def test_screen_4_has_no_round_slider(engine):
-    app = _open("climbed")
-    assert not [s for s in app.sidebar.slider if s.label == "Through round"]
+LATER_SCREENS = ["speed", "race-pace", "reliability", "pit-lane"]
 
 
-def test_the_chosen_round_carries_over_from_screen_1_to_screens_2_and_3(engine):
+def test_the_chosen_round_carries_over_from_screen_1_to_screens_2_to_5(engine):
     app = _move(_open(), 6)
-    for page in ["reliability", "pit-lane"]:
+    for page in LATER_SCREENS:
         app._page_hash = calc_hash(page)
         app.run()
+        assert app.session_state["_url_path"] == page, f"asked for {page}, got {app.session_state['_url_path']}"
         assert _slider(app).value == 6, f"screen {page} forgot the chosen round"
 
 
@@ -136,10 +131,10 @@ def test_standings_tile_compares_with_6th_or_the_team_just_above_haas(screen1, e
     assert ahead["name"] in tile.delta
 
 
-# ---- Screens 2 and 3 load at rounds 1, 6 and 12 -----------------------------
+# ---- Screens 2 to 5 load at rounds 1, 6 and 12 ------------------------------
 
-@pytest.mark.parametrize("page", ["reliability", "pit-lane"])
-def test_screens_2_and_3_have_the_slider_and_load_at_rounds_1_6_and_12(engine, page):
+@pytest.mark.parametrize("page", LATER_SCREENS)
+def test_screens_2_to_5_have_the_slider_and_load_at_rounds_1_6_and_12(engine, page):
     app = _open(page)
     assert _slider(app).value == 12
     for rnd in (1, 6, 12):

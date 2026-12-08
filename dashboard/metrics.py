@@ -308,6 +308,51 @@ def finishing_cost(engine: sqlalchemy.Engine, through_round: int | None = None) 
     """, {"first_year": 2026, "through_round": through_round})
 
 
+def finishing_cost_by_cause(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
+    """Finishing cost split by how each non-finish ended (spec AC-28).
+
+    One row per comparison group (`close_rivals`, `midfield`) and cause:
+    `breakdowns` (a mechanical failure), `crashes` (an incident reason) and
+    `no_reason` (not classified, no `reason_retired`). `cost` is Haas's share
+    of starts ending that way minus the group's, times Haas's points per
+    classified start, unrounded; the three add up to `finishing_cost`.
+    """
+    return read_sql(engine, f"""
+        WITH {GAP_CTES},
+        ended AS (
+            SELECT m."group", COALESCE(rr."points", 0)::float8 AS pts,
+                   rr."position_number" IS NOT NULL AS classified,
+                   rr."position_number" IS NULL AND rr."reason_retired" IS NOT NULL
+                       AND rr."reason_retired" NOT IN {_INCIDENT_REASONS} AS breakdowns,
+                   rr."position_number" IS NULL
+                       AND rr."reason_retired" IN {_INCIDENT_REASONS} AS crashes,
+                   rr."position_number" IS NULL AND rr."reason_retired" IS NULL AS no_reason
+            FROM members m
+            JOIN "race_result" rr ON rr."constructor_id" = m."constructor_id"
+            JOIN "race" r ON r."id" = rr."race_id"
+            WHERE r."year" = 2026 AND {THROUGH_ROUND}
+              AND rr."position_text" NOT IN {_NOT_A_START}
+        ),
+        shares AS (
+            -- A null reason makes "IN incident reasons" null, not false; count it as no.
+            SELECT "group", cause, AVG(COALESCE(hit, FALSE)::int)::float8 AS share
+            FROM ended, LATERAL (VALUES ('breakdowns', breakdowns), ('crashes', crashes),
+                                        ('no_reason', no_reason)) AS c(cause, hit)
+            GROUP BY "group", cause
+        ),
+        haas AS (
+            SELECT SUM(pts) / NULLIF(COUNT(*) FILTER (WHERE classified), 0) AS per_classified
+            FROM ended WHERE "group" = 'haas'
+        )
+        SELECT g."group", g.cause, (h_share.share - g.share) * haas.per_classified AS cost
+        FROM shares g
+        JOIN shares h_share ON h_share."group" = 'haas' AND h_share.cause = g.cause
+        CROSS JOIN haas
+        WHERE g."group" IN ('close_rivals', 'midfield')
+        ORDER BY {_group_order('g."group"')}, g.cause
+    """, {"first_year": 2026, "through_round": through_round})
+
+
 def points_gap_split(engine: sqlalchemy.Engine, first_year: int = 2026, through_round: int | None = None) -> pd.DataFrame:
     """The points-per-start gap to each group and its three parts.
 

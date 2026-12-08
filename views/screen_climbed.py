@@ -1,6 +1,6 @@
-"""Screen 4, "How teams climbed": what changed when a team went from 7th or
-lower to 5th or higher (design.md, screen 4, default view; spec AC-15, AC-16,
-AC-18, AC-20, AC-21, AC-23).
+"""Screen 2, "One-lap speed": the biggest part of the gap, and that climbing
+teams fixed it first (design.md, screen 2; spec AC-1, AC-2, AC-15 to AC-21,
+AC-23, AC-30, AC-32). The climbs moved here from their own screen in #46.
 
 Every query lives in dashboard/metrics.py and every headline, tile and chart
 is drawn by dashboard/charts.py.
@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard import charts, db, metrics
+from views.screen_points import GROUP_NAMES
 
 # The five measures, in the table's column order. All but the average finishing
 # position (the result itself) can be the cause that changed most.
@@ -28,8 +29,21 @@ NUMBER_WORDS = {10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen", 14: "four
 HAAS = ("haas", 2017)  # Haas's own climb: team and the season it started from
 
 
+# The 2026 figures follow the "Through round" slider.
 @st.cache_data(ttl=600)
-def load_screen_4() -> dict[str, pd.DataFrame]:
+def load_screen_2(through_round: int) -> dict[str, pd.DataFrame]:
+    engine = db.get_engine()
+    return {
+        "q1": metrics.q1_gap_to_fastest(engine, through_round=through_round),
+        "grid": metrics.average_qualifying_position(engine, through_round=through_round),
+        # 2025 and 2026 so far: 2026 alone has too few starts per slot (spec AC-24's 2025 curve)
+        "curve": metrics.expected_points_by_grid(engine, first_year=2025, through_round=through_round),
+    }
+
+
+# The climbs are history (2006 to 2025): the slider does not change them.
+@st.cache_data(ttl=600)
+def load_climb_detail() -> dict[str, pd.DataFrame]:
     engine = db.get_engine()
     return {
         "climbs": metrics.climbs(engine),
@@ -87,81 +101,88 @@ def _climb_label(name: str, from_year: int, to_year: int) -> str:
 
 
 def _climb_filter(climbs: pd.DataFrame) -> pd.DataFrame:
-    """The sidebar's "Climb" dropdown (spec AC-19): every climb, or one of them.
-
-    Returns the climbs the table shows. The patterns above the table (the
-    takeaway, headline numbers and bars) stay on all climbs, because one climb
-    alone can't show which cause climbing teams improved most.
-    """
+    """The "Climb" dropdown (spec AC-19), one click down: every climb, or one."""
     labels = [_climb_label(c.climb, c.from_year, c.to_year) for c in climbs.itertuples()]
-    choice = st.sidebar.selectbox("Climb", [ALL_CLIMBS] + labels, index=0, key="climb")
+    choice = st.selectbox("Climb", [ALL_CLIMBS] + labels, index=0, key="climb")
     if choice == ALL_CLIMBS:
         return climbs
     return climbs[[label == choice for label in labels]].reset_index(drop=True)
 
 
-def screen_climbed() -> None:
-    d = load_screen_4()
-    climbs, changes = d["climbs"], d["changes"]
-    total = len(climbs)
-    shown = _climb_filter(climbs)
-
-    # Climbs where each cause changed most; a tie counts for each tied cause.
-    counts = changes[changes["changed_most"]]["measure"].value_counts()
-    counts = counts.reindex(CAUSES, fill_value=0).sort_values(ascending=False, kind="stable")
-    leader, runner_up = counts.index[0], counts.index[1]
-
-    haas = _climb_rows(climbs, *HAAS).iloc[0]
-    haas_changes = _climb_rows(changes, *HAAS).set_index("measure")
-    haas_q1 = haas_changes.loc["q1_gap"]
-    haas_years = f"{haas['from_year']}-{str(haas['to_year'])[-2:]}"
-
-    charts.narrow_margins()
-    st.title("How teams climbed")
-
-    leader_name = MEASURE_NAMES[leader]
-    leader_words = leader_name if leader == "q1_gap" else leader_name.lower()
-    takeaway = (f"In {counts[leader]} of {total} climbs from 7th or lower to 5th or higher, "
-                f"the {leader_words} improved most")
-    if haas_changes.loc[leader, "changed_most"]:
-        takeaway += f", Haas's own {haas_years} climb included"
-    charts.headline(takeaway + ".", f"Constructor standings, {climbs['from_year'].min()} to 2025. A climb "
-                    "takes at most two seasons; each cause is ranked among all teams that season.")
-    charts.kpi_row([
-        {"label": "Climbs found", "value": total, "kind": "count",
-         "delta_text": f"since {climbs['from_year'].min()}", "delta_color": "off", "delta_arrow": "off"},
-        {"label": f"{leader_name} led", "value": f"{counts[leader]} of {total}", "kind": "text",
-         "delta_text": f"vs {counts[runner_up]} {MEASURE_NAMES[runner_up].lower()}", "delta_color": "off", "delta_arrow": "off"},
-        {"label": f"Haas {haas_years} Q1 rank",
-         "value": f"{charts.ordinal(haas_q1['from_rank'])} → {charts.ordinal(haas_q1['to_rank'])}",
-         "kind": "text",
-         "delta_text": (f"climb {charts.ordinal(haas['from_position'])} → "
-                        f"{charts.ordinal(haas['to_position'])}"), "delta_color": "off", "delta_arrow": "off"},
-    ])
-
-    subject = "One-lap speed" if leader == "q1_gap" else leader_name
-    charts.headline(f"{subject} is what climbing teams improved most",
-                    f"Climbs where each cause changed most, out of {total}.")
-    bars = pd.DataFrame({"cause": [MEASURE_NAMES[m] for m in counts.index], "climbs": counts.values})
-    charts.show(charts.ranked_bar(bars, "cause", "climbs", kind="count", highlight=leader_name))
-    number = NUMBER_WORDS.get(total, str(total))
-    st.caption(f"Ties count for each tied cause. {number.capitalize()} climbs show patterns, not a "
-               "formula; 2026 brought a major rules reset.")
-
+def _climbs_table(d: dict[str, pd.DataFrame], total: int) -> None:
+    shown = _climb_filter(d["climbs"])
     if len(shown) == total:
-        title = f"The {number} climbs, rank by rank"
+        title = f"The {NUMBER_WORDS.get(total, total)} climbs, rank by rank"
     else:
         one = shown.iloc[0]
-        moved = _climb_rows(changes, one["team_id"], one["from_year"]).set_index("measure")
+        moved = _climb_rows(d["changes"], one["team_id"], one["from_year"]).set_index("measure")
         most = " and ".join(MEASURE_NAMES[m] for m in CAUSES if moved.loc[m, "changed_most"])
         label = _climb_label(one["climb"], one["from_year"], one["to_year"])
         title = f"{label}: {most} changed most" if most else f"{label}: no cause improved"
     charts.headline(title,
                     "Season rank at the start and end of each climb (1 = best). Middle year: what "
                     "improved first in the two-season climbs. Shaded: the cause that changed most. "
-                    "Solid blue row: Haas.")
+                    "Dark red row: Haas.")
     view = {**d, "climbs": shown}
-    table = _table(view)
     is_haas = (shown["team_id"] == HAAS[0]) & (shown["from_year"] == HAAS[1])
-    charts.highlight_table(table, rows=[i for i, haas_row in enumerate(is_haas) if haas_row],
+    charts.highlight_table(_table(view), rows=[i for i, haas_row in enumerate(is_haas) if haas_row],
                            cells=_shaded_cells(view), widths=COLUMN_WIDTHS)
+
+
+def screen_speed() -> None:
+    through_round = st.session_state["through_round"]  # the sidebar slider, set in streamlit_app.py
+    s = load_screen_2(through_round)
+    q1 = s["q1"].set_index("group")["gap_seconds"]
+    grid = s["grid"].set_index("group")["average_position"]
+    d = load_climb_detail()
+    total = len(d["climbs"])
+
+    # Climbs where each cause changed most; a tie counts for each tied cause.
+    changes = d["changes"]
+    counts = changes[changes["changed_most"]]["measure"].value_counts()
+    counts = counts.reindex(CAUSES, fill_value=0).sort_values(ascending=False, kind="stable")
+    leader = counts.index[0]
+    subject = "one-lap speed" if leader == "q1_gap" else MEASURE_NAMES[leader].lower()
+
+    st.title("One-lap speed")
+    charts.headline(
+        f"Haas is {charts.fmt(abs(q1['haas'] - q1['close_rivals']), 'seconds')} a lap "
+        f"{'off' if q1['haas'] >= q1['close_rivals'] else 'quicker than'} its close rivals in Q1, and {subject} is what {counts[leader]} of {total} climbing teams improved most.",
+        f"2026 qualifying, through round {through_round}; climbs from 7th or lower to 5th or higher, "
+        f"{d['climbs']['from_year'].min()} to 2025.")
+    charts.kpi_row([
+        {"label": "Q1 gap", "value": q1["haas"], "kind": "seconds",
+         "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
+        {"label": "Average qualifying position", "value": grid["haas"], "kind": "points",
+         "delta": grid["haas"] - grid["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
+        {"label": f"{MEASURE_NAMES[leader]} led", "value": f"{counts[leader]} of {total}",
+         "kind": "text", "delta_text": f"since {d['climbs']['from_year'].min()}",
+         "delta_color": "off", "delta_arrow": "off"},
+    ])
+
+    left, right = st.columns(2)
+    with left:
+        charts.headline("Q1 gap to the fastest car",
+                        "Seconds behind each race's fastest Q1 time, averaged over the group's cars.")
+        bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in q1.index], "gap": q1.values})
+        charts.show(charts.ranked_bar(bars, "group", "gap", kind="seconds",
+                                      highlight="Haas", best="Top four"))
+    with right:
+        charts.headline("Cause that changed most", f"Climbs where each cause changed most, out of {total}.")
+        bars = pd.DataFrame({"cause": [MEASURE_NAMES[m] for m in counts.index], "climbs": counts.values})
+        charts.show(charts.ranked_bar(bars, "cause", "climbs", kind="count",
+                                      highlight=MEASURE_NAMES[leader]))
+        number = NUMBER_WORDS.get(total, str(total))
+        st.caption(f"Ties count for each tied cause. {number.capitalize()} climbs show patterns, not a "
+                   "formula; 2026 brought a major rules reset.")
+
+    with st.expander("Where they start on the grid"):
+        positions = pd.DataFrame({"label": [GROUP_NAMES[g] for g in grid.index], "average": grid.values})
+        curve = s["curve"].set_index("grid_position")["expected_points"]
+        charts.show(charts.starting_grid(positions, highlight="Haas", best="Top four",
+                                         slot_points={int(k): float(v) for k, v in curve.items()}))
+        st.caption("Average qualifying position, 2026 so far; each group sits in the slot its "
+                   "average rounds to, or the next free slot when two groups tie. Each slot shows "
+                   "the average Grand Prix points of every start from it in 2025 and 2026 so far.")
+    with st.expander(f"The {NUMBER_WORDS.get(total, total)} climbs, rank by rank"):
+        _climbs_table(d, total)

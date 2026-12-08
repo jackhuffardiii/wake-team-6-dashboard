@@ -18,14 +18,29 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-# The accent marks what the headline is about; everything else is neutral.
-# Red is kept for a loss or a miss. The accent matches primaryColor in
+# A dark F1 timing screen (design.md, "Color and type"). Haas is always Haas
+# red, the accent; the other groups are gray; purple marks the best group,
+# like a fastest sector. Red no longer marks a loss. Red and purple fill
+# bars, arrows and chips only: every label is drawn in TEXT or TEXT_DIM, so
+# text keeps a contrast of at least 4.5 to 1 on BACKGROUND. These match
 # .streamlit/config.toml.
-ACCENT = "#1F5FA8"
-NEUTRAL = "#B4BAC1"
-NEGATIVE = "#B23B3B"
-ACCENT_TINT = "#BCD3EE"  # a light accent, for shading single table cells
-TEXT = "#1F2933"
+ACCENT = "#E6002D"  # Haas red
+NEUTRAL = "#7C7C8A"
+PURPLE = "#C77DFF"
+ACCENT_TINT = "#5C1A26"  # a dark Haas red, for Haas's row in a table
+CELL_TINT = "#3A3A4A"  # a lighter panel gray, for picking out single table cells
+BACKGROUND = "#15151E"
+PANEL = "#1F1F2B"
+TEXT = "#F0F0F3"
+TEXT_DIM = "#9A9AA6"
+FONT = "Titillium Web, sans-serif"
+
+# Livery chips: our own picks from each team's 2026 colors (spec Q9), keyed
+# on today's constructor_id, so a renamed team shows its colors today.
+LIVERY = {"alpine": "#FF87BC", "aston-martin": "#229971", "audi": "#B8B8C0",
+          "cadillac": "#C9A227", "ferrari": "#DC0000", "haas": ACCENT,
+          "mclaren": "#FF8000", "mercedes": "#00D2BE", "racing-bulls": "#6692FF",
+          "red-bull": "#3671C6", "williams": "#64C4FF"}
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
 # under $10 keeps its cents: a $5.65 average order must not read as $6.
@@ -95,16 +110,18 @@ def ranked_bar(
     kind: str = "money",
     highlight: str | None = None,
     top: int = 10,
+    best: str | None = None,
 ) -> go.Figure:
     """Items ranked by size: horizontal bars, largest at the top.
 
     The highlighted item (the largest, unless named) gets the accent color;
-    the rest stay neutral. Each bar carries its value, so the chart needs no
+    the rest stay neutral; `best` names an item drawn in purple, like a
+    fastest sector. Each bar carries its value, so the chart needs no
     axis numbers or gridlines.
     """
     data = df.nlargest(top, value)
     focus = highlight if highlight is not None else data.iloc[0][label]
-    colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
+    colors = [ACCENT if item == focus else PURPLE if item == best else NEUTRAL for item in data[label]]
     d3 = _D3[_kind(kind, data[value].abs().max())]
     unit = _SUFFIX.get(kind, "")
     fig = px.bar(data, x=value, y=label, orientation="h")
@@ -120,15 +137,17 @@ def ranked_bar(
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
 
-def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points") -> go.Figure:
+def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points",
+              highlight: str | None = None) -> go.Figure:
     """Parts of a gap, some of them negative: bars from a zero line.
 
     Costs run right of zero, gains left, largest cost on top. The largest
-    cost gets the accent color; the other parts stay neutral. Each bar
+    cost (or the `highlight` item; "" for none, when no bar is Haas) gets the
+    accent color; the rest stay neutral. Each bar
     carries its value, and a thin line marks zero.
     """
     data = df.sort_values(value, ascending=False)
-    focus = data.iloc[0][label]
+    focus = highlight if highlight is not None else data.iloc[0][label]
     colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
     d3 = _D3[_kind(kind, data[value].abs().max())]
     unit = _SUFFIX.get(kind, "")
@@ -167,7 +186,7 @@ def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> 
         showarrow=False, xanchor="left", xshift=8, font={"color": ACCENT, "size": 14},
     )
     fig.update_xaxes(title=None, showgrid=False)
-    fig.update_yaxes(title=None, tickformat=d3, gridcolor="#ECEEF1")
+    fig.update_yaxes(title=None, tickformat=d3, gridcolor=PANEL)
     return _house(fig, height=320)
 
 
@@ -180,21 +199,119 @@ def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, st
                     widths: dict[str, int]) -> None:
     """A table of exact values with some of it picked out.
 
-    rows (positions) are the subject's own: filled with the accent color.
-    cells (row position, column) are shaded in the light accent, also inside
-    a filled row. widths are in pixels. Every row shows, without scrolling.
+    rows (positions) are the subject's own: filled with dark Haas red, which
+    keeps the text above 4.5 to 1. cells (row position, column) are shaded
+    in a lighter gray, also inside a filled row. widths are in pixels. Every row shows, without scrolling.
     """
     def styles(data: pd.DataFrame) -> pd.DataFrame:
         out = pd.DataFrame("", index=data.index, columns=data.columns)
         for row in rows:
-            out.iloc[row] = f"background-color: {ACCENT}; color: white"
+            out.iloc[row] = f"background-color: {ACCENT_TINT}; color: {TEXT}"
         for row, column in cells:
-            out.loc[data.index[row], column] = f"background-color: {ACCENT_TINT}; color: {TEXT}"
+            out.loc[data.index[row], column] = f"background-color: {CELL_TINT}; color: {TEXT}"
         return out
 
     st.dataframe(df.style.apply(styles, axis=None), hide_index=True, width="stretch",
                  height=35 * (len(df) + 1) + 3,
                  column_config={name: st.column_config.Column(width=w) for name, w in widths.items()})
+
+
+def timing_tower(df: pd.DataFrame, highlight: str = "Haas") -> None:
+    """Exact values someone will look up, styled like the broadcast timing
+    tower: one row per item, the subject's row (first column equal to
+    `highlight`) shaded in dark Haas red. Every row shows, without scrolling.
+    """
+    def styles(row: pd.Series) -> list[str]:
+        shade = f"background-color: {ACCENT_TINT}; color: {TEXT}" if row.iloc[0] == highlight else ""
+        return [shade] * len(row)
+
+    st.dataframe(df.style.apply(styles, axis=1), hide_index=True, width="stretch",
+                 height=35 * (len(df) + 1) + 3)
+
+
+def checkered_strip(where=st) -> None:
+    """The thin checkered-flag strip at the top of a screen (or the sidebar)."""
+    where.html(
+        f'<div style="height:12px;margin:0 0 0.5rem 0;'
+        f'background:repeating-conic-gradient({TEXT} 0 25%, {BACKGROUND} 0 50%) 0 0/12px 12px"></div>'
+    )
+
+
+def climb_arrows(df: pd.DataFrame) -> go.Figure:
+    """Where teams moved from and to: one row per climb, an arrow from start
+    position to finish position (design.md, "Choosing a chart").
+
+    df: one row per climb with `label` ("Haas 2017 to 2018"), `team_id`
+    (today's constructor, for its livery chip), `from_position`,
+    `to_position`, `cause` (the cause that changed most, in words) and
+    `highlight` (True for the climb drawn in the accent). Each climb is its
+    own trace, named by its label; its cause is written at the end of its row.
+    """
+    fig = go.Figure()
+    for row in df.itertuples():
+        color = ACCENT if row.highlight else NEUTRAL
+        fig.add_trace(go.Scatter(
+            x=[row.from_position, row.to_position], y=[row.label, row.label], name=row.label,
+            mode="lines+markers", line={"color": color, "width": 4},
+            marker={"color": color, "size": [9, 16], "symbol": ["circle", "arrow"], "angleref": "previous"},
+            hovertemplate=f"{row.label}: {ordinal(row.from_position)} to {ordinal(row.to_position)}<extra></extra>",
+        ))
+        fig.add_annotation(x=3.6, y=row.label, text=row.cause, showarrow=False, xanchor="left",
+                           font={"color": TEXT_DIM, "size": 13})
+    low = max(df["from_position"])
+    fig.add_trace(go.Scatter(  # the livery chips, at the left of each row
+        x=[low + 0.6] * len(df), y=list(df["label"]), name="livery", mode="markers", hoverinfo="skip",
+        marker={"symbol": "square", "size": 12, "color": [LIVERY.get(t, NEUTRAL) for t in df["team_id"]]},
+    ))
+    ticks = list(range(int(low), 3, -1))
+    fig.update_xaxes(range=[low + 0.9, 2.2], tickvals=ticks, ticktext=[ordinal(p) for p in ticks],
+                     side="top", showgrid=True, gridcolor=PANEL, zeroline=False, tickfont={"color": TEXT_DIM})
+    fig.update_yaxes(categoryorder="array", categoryarray=list(df["label"])[::-1], title=None)
+    fig = _house(fig, height=46 * len(df) + 60)
+    fig.update_layout(margin={"l": 0, "r": 10, "t": 30, "b": 0})
+    return fig
+
+
+def starting_grid(df: pd.DataFrame, highlight: str, best: str, slot_points: dict[int, float],
+                  slots: int = 22) -> go.Figure:
+    """Average positions on the grid: a two-column starting grid, each group
+    in its slot (design.md, "Choosing a chart").
+
+    df: one row per group with `label` and `average` (unrounded). Each group
+    sits in the slot its average rounds to, or the next free one when two
+    round to the same slot; it is its own trace, named by its label, with its
+    unrounded average in `customdata`. Odd slots on the left, a little ahead,
+    as on a real grid. Every slot is labelled with `slot_points`, the points
+    a start from it is worth (a dash for a slot nobody started from).
+    """
+    def spot(slot: int) -> tuple[float, float]:
+        return (slot - 1) % 2, (slot - 1) // 2 + (0.4 if slot % 2 == 0 else 0)
+
+    fig = go.Figure()
+    for slot in range(1, slots + 1):
+        x, y = spot(slot)
+        fig.add_shape(type="rect", x0=x - 0.45, x1=x + 0.45, y0=y - 0.35, y1=y + 0.35,
+                      line={"color": PANEL, "width": 2}, layer="below")
+        worth = f"{slot_points[slot]:.2f} pts" if slot in slot_points else "—"
+        fig.add_annotation(x=x - 0.42, y=y, text=f"P{slot} · {worth}", showarrow=False, xanchor="left",
+                           font={"color": TEXT_DIM, "size": 12})
+    taken = set()
+    for row in df.sort_values("average").itertuples():
+        slot = max(1, round(row.average))
+        while slot in taken:
+            slot += 1
+        taken.add(slot)
+        x, y = spot(slot)
+        color = ACCENT if row.label == highlight else PURPLE if row.label == best else NEUTRAL
+        fig.add_trace(go.Scatter(
+            x=[x], y=[y], name=row.label, customdata=[[row.average]], mode="markers+text",
+            marker={"symbol": "square", "size": 14, "color": color},
+            text=[f"{row.label} {row.average:.2f}"], textposition="middle right",
+            hovertemplate=f"{row.label}: average qualifying position {row.average:.2f}<extra></extra>",
+        ))
+    fig.update_xaxes(visible=False, range=[-0.5, 1.5])
+    fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 0.9, -0.6])
+    return _house(fig, height=34 * ((slots + 1) // 2) + 30)
 
 
 def show(fig: go.Figure) -> None:
@@ -211,9 +328,9 @@ def _house(fig: go.Figure, height: int) -> go.Figure:
     fig.update_layout(
         height=height,
         margin={"l": 0, "r": 60, "t": 10, "b": 0},
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        font={"color": TEXT, "size": 14},
+        plot_bgcolor="rgba(0,0,0,0)",  # the page's own dark background shows through
+        paper_bgcolor="rgba(0,0,0,0)",
+        font={"color": TEXT, "size": 14, "family": FONT},
         showlegend=False,
     )
     return fig

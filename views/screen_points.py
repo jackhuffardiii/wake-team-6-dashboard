@@ -1,6 +1,10 @@
-"""Screen 1, "Where the points go": how Haas compares with the close rivals,
-the midfield and the top four (design.md, screen 1; spec AC-1 to AC-6, AC-22,
-AC-24, AC-25).
+"""Screen 1, "Where the points go": the answer (design.md, screen 1; spec
+AC-5, AC-6, AC-24, AC-25, AC-28, AC-29, AC-31).
+
+The gap to the close rivals in four parts, the pit-lane gap as a note, and
+the six turnaround climbs from 7th or 8th; the midfield, the top four and the
+tie-out sit one click down. The speed and race pace detail that used to sit
+here now has its own screens (#46).
 
 Every query lives in dashboard/metrics.py and every headline, tile and chart
 is drawn by dashboard/charts.py. This file only fetches (cached for ten
@@ -16,11 +20,13 @@ from dashboard import charts, db, metrics
 GROUP_NAMES = {"haas": "Haas", "close_rivals": "Close rivals",
                "midfield": "Midfield", "top_four": "Top four"}
 PART_NAMES = {"starting_position_cost": "Starting position",
-              "race_pace_cost": "Race pace and everything else",
-              "finishing_cost": "Finishing"}
+              "race_pace_cost": "Race pace and everything else"}
+CAUSE_PARTS = {"breakdowns": "Breakdowns", "crashes": "Crashes", "no_reason": "No reason given"}
+MEASURE_NAMES = {"q1_gap": "Q1 gap", "finishing_rate": "Finishing rate",
+                 "mechanical_rate": "Mechanical failure rate", "pit_stops": "Pit stops"}
 
 
-# One cached loader for the whole screen: every figure comes from the server
+# One cached loader for the 2026 figures: every figure comes from the server
 # once per ten minutes for each round, however many people open the page.
 @st.cache_data(ttl=600)
 def load_screen_1(through_round: int) -> dict[str, pd.DataFrame]:
@@ -28,33 +34,57 @@ def load_screen_1(through_round: int) -> dict[str, pd.DataFrame]:
     return {
         "per_start": metrics.points_per_start(engine, through_round=r),
         "split": metrics.points_gap_split(engine, through_round=r),
+        "by_cause": metrics.finishing_cost_by_cause(engine, through_round=r),
         "split_2025": metrics.points_gap_split(engine, first_year=2025, through_round=r),
         "split_2022": metrics.points_gap_split(engine, first_year=2022, through_round=r),
         "tie_out": metrics.standings_tie_out(engine, through_round=r),
         "groups": metrics.comparison_groups(engine, through_round=r),
         "names": metrics.constructor_names(engine, through_round=r),
         "front_gap": metrics.front_to_close_rivals_gap(engine, through_round=r),
-        "qualifying": metrics.average_qualifying_position(engine, through_round=r),
-        "q1_gap": metrics.q1_gap_to_fastest(engine, through_round=r),
-        "finishing": metrics.average_finishing_position(engine, through_round=r),
-        "places": metrics.average_places_gained(engine, through_round=r),
-        "finish_rate": metrics.finishing_rate(engine, through_round=r),
-        "lap_gap": metrics.fastest_lap_gap(engine, through_round=r),
+        "pit": metrics.pit_stop_gap_season(engine, through_round=r),
     }
+
+
+# The climbs are history (2006 to 2025): the slider does not change them.
+@st.cache_data(ttl=600)
+def load_climbs() -> dict[str, pd.DataFrame]:
+    engine = db.get_engine()
+    return {"climbs": metrics.climbs(engine), "changes": metrics.climb_changes(engine)}
 
 
 def _two_places(x: float) -> str:
     return f"{round(float(x), 2) + 0.0:.2f}"  # "+ 0.0" turns -0.00 into 0.00
 
 
-def _by_group(df: pd.DataFrame, column: str) -> dict[str, float]:
-    return {GROUP_NAMES[g]: float(v) for g, v in zip(df["group"], df[column])}
+def _split_parts(row: pd.Series, causes: pd.Series) -> pd.DataFrame:
+    """The gap's parts: starting position, race pace, and finishing by cause.
+    A cause that costs nothing either way (no non-finish of that kind on
+    either side) is left out."""
+    parts = {name: float(row[col]) for col, name in PART_NAMES.items()}
+    parts |= {CAUSE_PARTS[c]: float(v) for c, v in causes.items() if c != "no_reason" or abs(v) > 1e-12}
+    return pd.DataFrame({"part": list(parts), "cost": list(parts.values())})
 
 
-def _split_chart(row: pd.Series) -> None:
-    parts = pd.DataFrame({"part": list(PART_NAMES.values()),
-                          "cost": [float(row[c]) for c in PART_NAMES]})
-    charts.show(charts.split_bar(parts, "part", "cost"))
+def _turnarounds(climbs: pd.DataFrame, changes: pd.DataFrame) -> pd.DataFrame:
+    """The climbs from 7th or 8th to 4th or 5th, each with the cause that changed most."""
+    rows = climbs[climbs["from_position"].between(7, 8) & climbs["to_position"].between(4, 5)]
+    marked = changes[changes["changed_most"]]
+    causes = marked.groupby(["climb", "from_year"])["measure"].apply(
+        lambda m: [MEASURE_NAMES[x] for x in MEASURE_NAMES if x in set(m)])
+
+    def cause(r):
+        names = causes.get((r.climb, r.from_year), [])
+        return " and ".join([names[0]] + [n.lower() for n in names[1:]]) if names else ""
+
+    return pd.DataFrame({
+        "label": [f"{r.climb} {r.from_year} to {r.to_year}" for r in rows.itertuples()],
+        "team_id": rows["team_id"].values,
+        "from_position": rows["from_position"].astype(int).values,
+        "to_position": rows["to_position"].astype(int).values,
+        "cause": [cause(r) for r in rows.itertuples()],
+        "q1": ["Q1 gap" in cause(r) for r in rows.itertuples()],
+        "highlight": (rows["team_id"] == "haas").values,
+    })
 
 
 def screen_points() -> None:
@@ -63,8 +93,7 @@ def screen_points() -> None:
     per_start = d["per_start"].set_index("group")["points_per_start"]
     split = d["split"].set_index("group")
     close, mid, top = split.loc["close_rivals"], split.loc["midfield"], split.loc["top_four"]
-    q1 = d["q1_gap"].set_index("group")["gap_seconds"]
-    lap = d["lap_gap"].set_index("group")
+    by_cause = d["by_cause"].set_index(["group", "cause"])["cost"]
 
     names = dict(zip(d["names"]["constructor_id"], d["names"]["name"]))
     groups = d["groups"].set_index("constructor_id")
@@ -79,101 +108,100 @@ def screen_points() -> None:
 
     st.title("Where the points go")
 
-    # Headline and the four tiles
+    # Headline and the three tiles
     cost, gap = float(close["starting_position_cost"]), float(close["gap"])
     if gap < 0:  # early rounds: Haas ahead of its close rivals
         takeaway = (f"Haas scores {_two_places(-gap)} more points per start than its close rivals; "
                     f"starting position {'costs' if cost > 0 else 'adds'} {_two_places(abs(cost))}")
     else:
-        takeaway = f"Starting position costs Haas {_two_places(cost)} points per start against its close rivals"
+        takeaway = (f"Starting position {'costs' if cost >= 0 else 'gains'} Haas {_two_places(abs(cost))} "
+                    "points per start against its close rivals")
         takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
     takeaway += "; race pace is ahead." if close["race_pace_cost"] < 0 else "."
     charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
+    close_parts = _split_parts(close, by_cause.loc["close_rivals"])
+    biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
     charts.kpi_row([
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
-         "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals"},
+         "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
         {"label": "Starting position cost", "value": cost, "kind": "points",
-         "delta_text": "largest part", "delta_color": "inverse"},
-        {"label": "Q1 gap to fastest", "value": q1["haas"], "kind": "seconds",
-         "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "inverse"},
+         "delta_text": "largest part" if biggest == "Starting position" else f"{biggest.lower()} is larger",
+         "delta_color": "off"},
         {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
          "delta": standings[ahead_id] - standings["haas"],
-         "versus": f"pts behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "inverse"},
+         "versus": f"pts behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "off"},
     ])
 
-    # The gap and its three parts, against the close rivals and the midfield
-    parts = {PART_NAMES[c]: float(close[c]) for c in PART_NAMES}
-    biggest = max(parts, key=parts.get)
+    # The gap to the close rivals in four parts, and the pit lane in seconds
+    largest = close_parts["cost"].max()
+    if gap >= 0:
+        parts_takeaway = (f"{biggest} is the gap to fix first: the close rivals score "
+                          f"{_two_places(gap)} more points per start")
+    elif largest > 0:  # early rounds: Haas ahead overall, but one part still costs it
+        parts_takeaway = (f"Haas leads its close rivals by {_two_places(-gap)} points per start; "
+                          f"{biggest.lower()} still costs it {_two_places(largest)}")
+    else:
+        parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start, ahead on every part"
     charts.headline(
-        f"{biggest} is the gap to fix first",
-        "Grand Prix points per start, split into parts; a negative part is where Haas is ahead. " + group_note,
+        parts_takeaway,
+        "Grand Prix points per start, split into parts; a negative part is where Haas is ahead. "
+        "Finishing is split by how each non-finish ended. " + group_note,
     )
-    left, right = st.columns(2)
-    with left:
-        st.markdown(f"**Against the close rivals: gap {_two_places(gap)}**")
-        _split_chart(close)
-    with right:
+    charts.show(charts.split_bar(close_parts, "part", "cost"))
+    pit = d["pit"].set_index("group")["gap_seconds"]
+    if "close_rivals" in pit.index:
+        stop = float(pit["close_rivals"])
+        st.caption(f"Pit lane, in seconds since it has no points conversion: Haas's stops are "
+                   f"{_two_places(abs(stop))} s {'slower' if stop > 0 else 'faster'} per stop than the close rivals'.")
+
+    # It has been done: the six turnaround climbs
+    c = load_climbs()
+    turn = _turnarounds(c["climbs"], c["changes"])
+    haas_in = "Haas included" if turn["highlight"].any() else "Haas not among them"
+    charts.headline(
+        f"It has been done: {len(turn) if len(turn) != 6 else 'six'} teams climbed from 7th or 8th to 4th or 5th, "
+        f"{haas_in}; qualifying speed changed most in {int(turn['q1'].sum())} of the {len(turn)}",
+        "Final constructor standings, 2006 to 2025: each arrow runs from the last season at 7th or 8th "
+        "to the first at 4th or 5th, labelled with the cause whose rank improved most.",
+    )
+    charts.show(charts.climb_arrows(turn))
+    st.caption("2026 brought a major rules reset, so history shows patterns, not a formula.")
+
+    # One click down: the midfield, the top four, and the tie-out
+    with st.expander("Against the midfield, the top four, and the standings tie-out"):
         st.markdown(f"**Against the midfield: gap {_two_places(mid['gap'])}**")
-        _split_chart(mid)
+        charts.show(charts.split_bar(_split_parts(mid, by_cause.loc["midfield"]), "part", "cost"))
 
-    c25 = d["split_2025"].set_index("group").loc["close_rivals"]
-    c22 = d["split_2022"].set_index("group").loc["close_rivals"]
-    st.caption(
-        "Starting position cost against the close rivals is "
-        f"{_two_places(cost)} on the 2026 grid-slot curve, {_two_places(c25['starting_position_cost'])} "
-        f"on the 2025-26 curve and {_two_places(c22['starting_position_cost'])} on the 2022-26 curve; "
-        f"race pace and everything else is {_two_places(close['race_pace_cost'])}, "
-        f"{_two_places(c25['race_pace_cost'])} and {_two_places(c22['race_pace_cost'])}."
-    )
-    st.caption(f"Top four, for reference: gap {_two_places(top['gap'])} points per start, "
-               f"of which starting position {_two_places(top['starting_position_cost'])}.")
+        c25 = d["split_2025"].set_index("group").loc["close_rivals"]
+        c22 = d["split_2022"].set_index("group").loc["close_rivals"]
+        st.caption(
+            "Starting position cost against the close rivals is "
+            f"{_two_places(cost)} on the 2026 grid-slot curve, {_two_places(c25['starting_position_cost'])} "
+            f"on the 2025-26 curve and {_two_places(c22['starting_position_cost'])} on the 2022-26 curve; "
+            f"race pace and everything else is {_two_places(close['race_pace_cost'])}, "
+            f"{_two_places(c25['race_pace_cost'])} and {_two_places(c22['race_pace_cost'])}."
+        )
+        st.caption(f"Top four, for reference: gap {_two_places(top['gap'])} points per start, "
+                   f"of which starting position {_two_places(top['starting_position_cost'])}.")
 
-    front = d["front_gap"].sort_values("rank")
-    now = front[front["year"] == front["year"].max()].iloc[0]
-    wider = front[front["rank"] < now["rank"]]
-    behind = ", ".join(f"{int(r.year)} ({_two_places(r.gap)})" for r in wider.itertuples())
-    st.caption(
-        f"The top four score {_two_places(now['gap'])} times a team in 5th to 8th: the "
-        f"{charts.ordinal(int(now['rank']))} widest gap of {len(front)} seasons since {int(front['year'].min())}"
-        + (f", behind {behind}." if behind else ".")
-    )
+        front = d["front_gap"].sort_values("rank")
+        now = front[front["year"] == front["year"].max()].iloc[0]
+        wider = front[front["rank"] < now["rank"]]
+        behind = ", ".join(f"{int(r.year)} ({_two_places(r.gap)})" for r in wider.itertuples())
+        st.caption(
+            f"The top four score {_two_places(now['gap'])} times a team in 5th to 8th: the "
+            f"{charts.ordinal(int(now['rank']))} widest gap of {len(front)} seasons since {int(front['year'].min())}"
+            + (f", behind {behind}." if behind else ".")
+        )
 
-    st.markdown("**Standings totals (tie-out)**")
-    table = d["tie_out"].assign(
-        Team=lambda t: t["constructor_id"].map(names),
-        Group=lambda t: t["constructor_id"].map(groups["group"]).map(GROUP_NAMES).fillna("Midfield"),
-    )
-    st.dataframe(pd.DataFrame({
-        "Team": table["Team"], "Group": table["Group"],
-        "Grand Prix points": table["grand_prix_points"].astype(int),
-        "Sprint points": table["sprint_points"].astype(int),
-        "Standings total": table["standings_points"].astype(int),
-    }), hide_index=True)
-
-    # One-lap speed and race pace
-    charts.headline(
-        f"Haas is {_two_places(q1['haas'] - q1['close_rivals'])} s off its close rivals over a lap, "
-        f"{_two_places(lap.loc['haas', 'gap_seconds'] - lap.loc['close_rivals', 'gap_seconds'])} s in a race",
-        "Mean gap to the fastest Q1 lap and to the fastest race lap in each race, in seconds. " + group_note,
-    )
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Q1 gap to fastest**")
-        q1_df = pd.DataFrame({"group": [GROUP_NAMES[g] for g in q1.index], "gap": q1.values})
-        charts.show(charts.ranked_bar(q1_df, "group", "gap", kind="seconds", highlight="Haas"))
-    with right:
-        st.markdown("**Fastest race lap gap**")
-        labels = {g: f"{GROUP_NAMES[g]} ({n} laps)" for g, n in zip(lap.index, lap["laps"])}
-        lap_df = pd.DataFrame({"group": list(labels.values()), "gap": lap["gap_seconds"].values})
-        charts.show(charts.ranked_bar(lap_df, "group", "gap", kind="seconds", highlight=labels["haas"]))
-    st.caption("The race lap gap uses one lap per driver per race, so tyres and traffic add noise.")
-
-    rate = d["finish_rate"].set_index("group")
-    st.dataframe(pd.DataFrame({
-        "Group": [GROUP_NAMES[g] for g in d["qualifying"]["group"]],
-        "Average qualifying position": [_two_places(v) for v in d["qualifying"]["average_position"]],
-        "Average finishing position": [_two_places(v) for v in d["finishing"]["average_position"]],
-        "Places gained": [_two_places(v) for v in d["places"]["average_places_gained"]],
-        "Finishing rate": [f"{rate.loc[g, 'finishing_rate']:.1%} ({rate.loc[g, 'classified']} of {rate.loc[g, 'starts']})"
-                           for g in d["qualifying"]["group"]],
-    }), hide_index=True)
+        st.markdown("**Standings totals (tie-out)**")
+        table = d["tie_out"].assign(
+            Team=lambda t: t["constructor_id"].map(names),
+            Group=lambda t: t["constructor_id"].map(groups["group"]).map(GROUP_NAMES).fillna("Midfield"),
+        )
+        st.dataframe(pd.DataFrame({
+            "Team": table["Team"], "Group": table["Group"],
+            "Grand Prix points": table["grand_prix_points"].astype(int),
+            "Sprint points": table["sprint_points"].astype(int),
+            "Standings total": table["standings_points"].astype(int),
+        }), hide_index=True)
