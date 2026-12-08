@@ -44,4 +44,5 @@ if page.url_path != "climbed":
     race = rounds.loc[chosen]
     st.sidebar.caption(f"After the {race['grand_prix']}, {pd.Timestamp(race['date']):%-d %B %Y}")
 
+charts.checkered_strip()  # the banner at the top of every screen (design.md, Page)
 page.run()

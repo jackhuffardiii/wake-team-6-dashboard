@@ -106,7 +106,6 @@ def screen_points() -> None:
     group_note = (f"Close rivals: positions 5 to 8 except Haas ({close_names}). Midfield: every "
                   f"team outside the top four except Haas. 2026, through round {through_round}.")
 
-    charts.checkered_strip()
     st.title("Where the points go")
 
     # Headline and the three tiles
