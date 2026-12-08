@@ -121,3 +121,28 @@ def test_kpi_row_shows_each_tile_with_its_comparison():
     app = AppTest.from_function(page).run()
     assert [m.value for m in app.metric] == ["$2,329", "59"]
     assert app.metric[0].delta == "+$13 vs last year"
+
+
+def test_waterfall_runs_from_zero_to_the_total():
+    """Screen 1's gap as a waterfall (design.md, screen 1): costs first, largest
+    on top, then gains; each part starts where the one above ended, and a total
+    bar shows the gap the parts add up to."""
+    parts = pd.DataFrame({"part": ["Race pace", "Breakdowns", "Starting position", "Crashes"],
+                          "cost": [-0.32, 0.07, 1.41, 0.03]})
+    fig = charts.waterfall(parts, "part", "cost", total_label="Gap to close rivals")
+    steps, total = fig.data[0], fig.data[1]
+    assert list(steps.y) == ["Starting position", "Breakdowns", "Crashes", "Race pace"]
+    assert list(steps.x) == [1.41, 0.07, 0.03, -0.32]  # the parts themselves, signed
+    assert [round(b, 2) for b in steps.base] == [0, 1.41, 1.48, 1.51]  # each starts where the last ended
+    assert list(total.y) == ["Gap to close rivals"] and round(total.x[0], 2) == 1.19
+    assert list(fig.layout.yaxis.categoryarray) == ["Gap to close rivals", "Race pace", "Crashes",
+                                                    "Breakdowns", "Starting position"]  # total at the bottom
+
+
+def test_waterfall_can_show_a_display_name_for_each_part():
+    parts = pd.DataFrame({"part": ["Starting position", "Crashes"], "cost": [1.41, 0.03]})
+    fig = charts.waterfall(parts, "part", "cost", total_label="Gap",
+                           display={"Starting position": "One-lap speed"})
+    ticks = dict(zip(fig.layout.yaxis.tickvals, fig.layout.yaxis.ticktext))
+    assert ticks["Starting position"] == "One-lap speed" and ticks["Crashes"] == "Crashes"
+    assert list(fig.data[0].y) == ["Starting position", "Crashes"]  # the data keeps the part names

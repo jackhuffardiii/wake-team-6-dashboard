@@ -48,17 +48,17 @@ def screen_reliability() -> None:
 
     st.title("Reliability")
     more = haas["mechanical_failure_rate"] > close["mechanical_failure_rate"]
-    takeaway = (f"Haas's cars broke in {charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries, "
-                f"{'more' if more else 'less'} than the close rivals' "
-                f"{charts.fmt(close['mechanical_failure_rate'], 'percent')}")
+    takeaway = (f"Haas breaks down {'more' if more else 'less'} often than its close rivals "
+                f"({charts.fmt(haas['mechanical_failure_rate'], 'percent')} vs "
+                f"{charts.fmt(close['mechanical_failure_rate'], 'percent')})")
     if breakdowns < 0:  # Haas lost fewer points to breakdowns than its rivals
-        takeaway += f", and breakdowns gain Haas {charts.fmt(-breakdowns, 'points')} points per start on them."
+        takeaway += f", and breakdowns gain Haas {charts.fmt(-breakdowns, 'points')} points per start on them"
     elif gap > 0:
-        takeaway += (f", {'but' if more else 'and'} breakdowns are only {charts.fmt(breakdowns, 'points')} "
-                     f"of the {charts.fmt(gap, 'points')} gap.")
+        takeaway += (f", {'but' if more else 'and'} that costs only {charts.fmt(breakdowns, 'points')} "
+                     f"of the {charts.fmt(gap, 'points')} gap")
     else:  # early rounds: Haas ahead of its close rivals on points
         takeaway += (f"; breakdowns cost {charts.fmt(breakdowns, 'points')} points per start while Haas "
-                     f"leads them by {charts.fmt(-gap, 'points')}.")
+                     f"leads them by {charts.fmt(-gap, 'points')}")
     charts.headline(
         takeaway,
         f"Haas against the close rivals (positions 5 to 8 except Haas), 2026 through round {through_round}.")
@@ -83,11 +83,17 @@ def screen_reliability() -> None:
                             "value": [slot_value[g] for g in rates.index]})
     left, right = st.columns(2)
     with left:
-        charts.headline("Mechanical failure rate", "Entries not classified for a reason other than an "
+        top = rates["mechanical_failure_rate"].idxmax()
+        rank = int(rates["mechanical_failure_rate"].rank(ascending=False, method="min")["haas"])
+        charts.headline("Haas fails most often of any group" if top == "haas" else
+                        f"The {GROUP_NAMES[top].lower()} fails most often; Haas is {charts.ordinal(rank)}",
+                        "Entries not classified for a reason other than an "
                         "incident, as a share of entries (starts plus non-starters).")
         charts.show(charts.ranked_bar(failure_df, "group", "rate", kind="percent", highlight=labels["haas"]))
     with right:
-        charts.headline("What a grid slot is worth", "Mean expected Grand Prix points from each group's "
+        lowest = min(slot_value, key=slot_value.get) == "haas"
+        charts.headline(f"From Haas's grid slots a start is worth {charts.fmt(slot_value['haas'], 'points')} points"
+                        + (", the lowest of any group" if lowest else ""), "Mean expected Grand Prix points from each group's "
                         "grid slots, per start.")
         charts.show(charts.ranked_bar(slot_df, "group", "value", kind="points", highlight="Haas"))
     at_close_slots = haas["mechanical_failure_rate"] * slot_value["close_rivals"]
@@ -104,7 +110,12 @@ def screen_reliability() -> None:
                                            finishing.loc[g, "starts"]) for g in rates.index],
             "Incident rate": [_with_count(r.incident_rate, r.incidents, r.entries) for r in rates.itertuples()],
         }))
-        charts.headline("Points lost to failures, per entry", "")
+        least = lost.idxmin() == "haas"
+        far_back = lowest and lost["haas"] > 0
+        charts.headline(("Failures cost Haas less than any other group"
+                         + (", because it starts so far back" if far_back else "")
+                         if least else f"Failures cost Haas {charts.fmt(lost['haas'], 'points')} points per entry"),
+                        "Points lost to failures, per entry.")
         lost_df = pd.DataFrame({"group": [GROUP_NAMES[g] for g in lost.index], "lost": lost.values})
         charts.show(charts.ranked_bar(lost_df, "group", "lost", kind="points", highlight="Haas"))
         st.caption("This is an estimate: each failure counts the points a car is expected to score "

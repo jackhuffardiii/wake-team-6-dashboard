@@ -25,7 +25,7 @@ def load_rounds() -> pd.DataFrame:
 
 pages = [
     st.Page(screen_points.screen_points, title="1. Where the points go", url_path="points", default=True),
-    st.Page(screen_climbed.screen_speed, title="2. One-lap speed", url_path="speed"),
+    st.Page(screen_climbed.screen_speed, title="2. Qualifying speed", url_path="speed"),
     st.Page(screen_race_pace.screen_race_pace, title="3. Race pace", url_path="race-pace"),
     st.Page(screen_reliability.screen_reliability, title="4. Reliability", url_path="reliability"),
     st.Page(screen_pit_lane.screen_pit_lane, title="5. Pit lane", url_path="pit-lane"),

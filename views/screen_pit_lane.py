@@ -37,24 +37,30 @@ def screen_pit_lane() -> None:
     stops = d["stops"].set_index("group")
 
     st.title("Pit lane")
-    takeaway = (f"Haas's median stop is {charts.fmt(abs(gap['close_rivals']), 'seconds')} "
-                f"{'slower' if gap['close_rivals'] > 0 else 'faster'} than its close rivals'")
+    close = f"{charts.fmt(abs(gap['close_rivals']), 'seconds')} {'behind' if gap['close_rivals'] > 0 else 'ahead of'} its close rivals"
     if (gap > 0).all():
-        takeaway += ", and slower than every group's"
-    charts.headline(takeaway + ".", "Median pit-lane time per stop, Haas minus each group, averaged "
+        takeaway = f"Haas has the slowest stops of any group, {close}"
+    else:
+        takeaway = f"Haas's median stop is {close}"
+    charts.headline(takeaway, "Median pit-lane time per stop, Haas minus each group, averaged "
                     f"over the races where both stopped. 2026 through round {through_round}.")
-    charts.kpi_row([{"label": "Per-stop gap", "value": _signed(gap[g]), "kind": "text",
-                     "delta_text": f"vs {GROUP_NAMES[g].lower()}", "delta_color": "off", "delta_arrow": "off"}
+    charts.kpi_row([{"label": f"Per stop vs {GROUP_NAMES[g].lower()}", "value": _signed(gap[g]), "kind": "text",
+                     "delta_text": "Haas slower" if gap[g] > 0 else "Haas faster",
+                     "delta_color": "off", "delta_arrow": "off"}
                     for g in VERSUS])
 
     left, right = st.columns(2)
     with left:
-        charts.headline("Per-stop gap, season", "Seconds per stop; above zero, Haas is slower.")
+        lo, hi = (charts.fmt(abs(v), "seconds") for v in (gap[VERSUS].min(), gap[VERSUS].max()))
+        charts.headline(f"Haas loses {lo} to {hi} a stop to every group" if (gap[VERSUS] > 0).all()
+                        else "Per-stop gap against each group", "Seconds per stop; above zero, Haas is slower.")
         bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in VERSUS], "gap": [gap[g] for g in VERSUS]})
         charts.show(charts.split_bar(bars, "group", "gap", kind="seconds", highlight=""))
     with right:
-        charts.headline("Race by race, vs close rivals", "Seconds per stop, one point per race.")
         by_race = d["by_race"][d["by_race"]["group"] == "close_rivals"]
+        slower = int((by_race["gap_seconds"] > 0).sum())
+        charts.headline(f"Haas was slower than its close rivals in {slower} of {len(by_race)} race{'s' if len(by_race) != 1 else ''}",
+                        "Seconds per stop, one point per race.")
         charts.show(charts.trend_line(by_race, "round", "gap_seconds", kind="seconds"))
     st.caption("Pit-lane time includes driving through the lane, not only the stop itself.")
 

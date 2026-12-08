@@ -14,6 +14,8 @@ per start or per entry), "seconds" (1.50 s).
 """
 
 import base64
+import textwrap
+from itertools import accumulate
 
 import pandas as pd
 import plotly.express as px
@@ -173,6 +175,50 @@ def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points",
     return _house(fig, height=max(200, 34 * len(data) + 60))
 
 
+def waterfall(df: pd.DataFrame, label: str, value: str, total_label: str, kind: str = "points",
+              display: dict[str, str] | None = None) -> go.Figure:
+    """Parts of a gap that add up to it: a waterfall from zero to the total.
+
+    Costs first, largest on top, then gains; each part floats from where the
+    one above ended, a dashed line carries the running total down, and the
+    total sits at the bottom as an outlined bar. The largest cost gets the
+    accent color. The parts are the first trace and the total the second, so
+    the parts can be read back on their own. `display` swaps a part's name
+    on screen (say "Starting position" for "One-lap speed") without renaming it.
+    """
+    data = df.sort_values(value, ascending=False)
+    names, values = list(data[label]), [float(v) for v in data[value]]
+    ends = list(accumulate(values))
+    bases = [0.0] + ends[:-1]
+    total = ends[-1]
+    d3 = _D3[_kind(kind, max(abs(v) for v in values + [total]))]
+    unit = _SUFFIX.get(kind, "")
+    colors = [ACCENT if i == 0 and v > 0 else NEUTRAL for i, v in enumerate(values)]
+    fig = go.Figure([
+        go.Bar(y=names, x=values, base=bases, orientation="h", marker_color=colors,
+               texttemplate=f"%{{x:+{d3}}}{unit}", textposition="outside", cliponaxis=False,
+               hovertemplate=f"%{{y}}: %{{x:+{d3}}}{unit}<extra></extra>"),
+        go.Bar(y=[total_label], x=[total], orientation="h",
+               marker={"color": PANEL, "line": {"color": TEXT, "width": 1.5}},
+               texttemplate=f"%{{x:{d3}}}{unit}", textposition="outside", cliponaxis=False,
+               hovertemplate=f"%{{y}}: %{{x:{d3}}}{unit}<extra></extra>"),
+    ])
+    rows = names + [total_label]  # top to bottom
+    order = rows[::-1]  # Plotly lists categories bottom to top
+    shown = {**{r: r for r in rows}, **(display or {})}
+    fig.update_yaxes(categoryorder="array", categoryarray=order, tickvals=order,
+                     ticktext=[shown[r] for r in order], title=None, automargin=True)
+    for i, end in enumerate(ends):  # the running total, carried down to the next row
+        top, below = len(rows) - 1 - i, len(rows) - 2 - i
+        fig.add_shape(type="line", x0=end, x1=end, y0=top - 0.4, y1=below + 0.4,
+                      line={"color": TEXT_DIM, "width": 1, "dash": "dot"})
+    low, high = min(0, *ends), max(0, *ends)
+    pad = 0.6 * ((high - low) or 1)
+    fig.update_xaxes(visible=False, range=[low - pad, high + pad])
+    fig.add_vline(x=0, line_color=TEXT, line_width=1)
+    return _house(fig, height=max(200, 34 * len(rows) + 60))
+
+
 def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> go.Figure:
     """Change over time: one line in the accent color, the latest value labeled."""
     data = df.sort_values(date)
@@ -303,60 +349,69 @@ def _lights() -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
-def starting_grid(df: pd.DataFrame, teams: pd.DataFrame, highlight: str, best: str,
-                  slot_points: dict[int, float], slots: int = 22) -> go.Figure:
-    """Average positions on the grid: a two-column starting grid of cars
-    (design.md, "Choosing a chart"), under the five starting lights.
+def _start_line() -> str:
+    """A checkered start line, two rows of squares, as an SVG data URI (decoration)."""
+    cols = 160
+    squares = "".join(f'<rect x="{c}" y="{r}" width="1" height="1" fill="#FFFFFF"/>'
+                      for r in range(2) for c in range(cols) if (c + r) % 2 == 0)
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {cols} 2" preserveAspectRatio="none">{squares}</svg>'
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def starting_grid(teams: pd.DataFrame, slot_points: dict[int, float],
+                  sections: list[tuple[str, int]] = (), slots: int = 22) -> go.Figure:
+    """The starting grid as cars (design.md, "Choosing a chart"), under the
+    five starting lights and a checkered start line.
 
     teams: the 2026 teams ranked by average qualifying position (`constructor_id`,
     `name`), best first; each takes two slots in turn and its cars are drawn in
-    its livery. df: one row per group with `label` and `average` (unrounded);
-    each group's chip sits beside the slot its average rounds to, or the next
-    free one when two round to the same slot. Each group is its own trace,
-    named by its label, with its unrounded average in `customdata`. Every slot
-    shows its number at the car's nose, then its team and `slot_points`, the
-    points a start from it is worth (a dash for a slot nobody started from),
-    in an annotation named for the slot ("P5"). Odd slots on the left, a
-    little ahead, each car behind a painted grid-box line.
+    its livery. Every slot shows its number at the car's nose, then its team
+    and `slot_points`, the points a start from it is worth (a dash for a slot
+    nobody started from), in an annotation named for the slot ("P5"). Odd
+    slots on the left, a little ahead, each car behind a painted grid-box line.
+    sections: (label, last slot) for each run of teams, top first; each is
+    labelled between the columns, and a dotted line, stepped to follow the
+    staggered grid, runs through the gap after every section but the last.
     """
     def spot(slot: int) -> tuple[float, float]:
         return (slot - 1) % 2, (slot - 1) // 2 + (0.45 if slot % 2 == 0 else 0)
 
     fig = go.Figure()
-    fig.add_layout_image(source=_lights(), xref="x", yref="y", x=0.5, y=-1.15, sizex=0.9, sizey=0.6,
+    # Lights centered between the two columns of cars, over a checkered start line.
+    fig.add_layout_image(source=_lights(), xref="x", yref="y", x=0.2, y=-1.2, sizex=0.5, sizey=0.36,
                          xanchor="center", yanchor="middle", sizing="contain")
+    fig.add_layout_image(source=_start_line(), xref="x", yref="y", x=-0.45, y=-0.8, sizex=1.9, sizey=0.12,
+                         xanchor="left", yanchor="middle", sizing="stretch", layer="below")
+    first = 1
+    for i, (label, last) in enumerate(sections):
+        top, bottom = spot(first)[1], spot(last)[1]
+        # Between the left column's labels and the right column's cars, and between two rows.
+        fig.add_annotation(x=0.36, y=int((top + bottom) / 2) + 0.34, text="<br>".join(textwrap.wrap(label, 12)), name=f"section {label}",
+                           showarrow=False, xanchor="center", font={"color": TEXT, "size": 16})
+        if i < len(sections) - 1:
+            # Cars span 0.4 either side of their slot and their grid box sits
+            # 0.48 ahead, so each line runs through the gap between two cars.
+            row = last // 2
+            left, right = row - 0.55, row - 0.09
+            fig.add_shape(type="path", path=f"M -0.48 {left} L 0.5 {left} L 0.55 {right} L 1.48 {right}",
+                          line={"color": TEXT_DIM, "width": 2, "dash": "dot"}, layer="below")
+        first = last + 1
     for slot in range(1, slots + 1):
         x, y = spot(slot)
         team = teams.iloc[(slot - 1) // 2] if (slot - 1) // 2 < len(teams) else None
         color = LIVERY.get(team["constructor_id"], NEUTRAL) if team is not None else CELL_TINT
-        fig.add_shape(type="line", x0=x - 0.38, x1=x - 0.22, y0=y - 0.58, y1=y - 0.58,
+        fig.add_shape(type="line", x0=x - 0.38, x1=x - 0.22, y0=y - 0.48, y1=y - 0.48,
                       line={"color": TEXT_DIM, "width": 2}, layer="below")  # the painted grid box
         fig.add_layout_image(source=_car(color), xref="x", yref="y", x=x - 0.3, y=y,
-                             sizex=0.24, sizey=0.92, xanchor="center", yanchor="middle", sizing="contain")
-        fig.add_annotation(x=x - 0.36, y=y - 0.32, text=f"<b>P{slot}</b>", showarrow=False,
+                             sizex=0.24, sizey=0.8, xanchor="center", yanchor="middle", sizing="contain")
+        fig.add_annotation(x=x - 0.36, y=y - 0.28, text=f"<b>P{slot}</b>", showarrow=False,
                            xanchor="right", font={"color": TEXT, "size": 13})
         worth = f"{slot_points[slot]:.2f} pts" if slot in slot_points else "—"
         name = team["name"] if team is not None else "No team"
         fig.add_annotation(x=x - 0.22, y=y - 0.16, text=f"{name} · {worth}", name=f"P{slot}",
                            showarrow=False, xanchor="left", font={"color": TEXT_DIM, "size": 12})
-
-    taken = set()
-    for row in df.sort_values("average").itertuples():
-        slot = max(1, round(row.average))
-        while slot in taken:
-            slot += 1
-        taken.add(slot)
-        x, y = spot(slot)
-        color = ACCENT if row.label == highlight else PURPLE if row.label == best else NEUTRAL
-        fig.add_trace(go.Scatter(
-            x=[x - 0.2], y=[y + 0.2], name=row.label, customdata=[[row.average]], mode="markers+text",
-            marker={"symbol": "square", "size": 11, "color": color},
-            text=[f"{row.label} {row.average:.2f}"], textposition="middle right",
-            textfont={"color": TEXT, "size": 14},
-            hovertemplate=f"{row.label}: average qualifying position {row.average:.2f}<extra></extra>",
-        ))
     fig.update_xaxes(visible=False, range=[-0.5, 1.5])
-    fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 1, -1.6])
+    fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 1, -1.5])
     return _house(fig, height=80 * ((slots + 1) // 2) + 120)
 
 

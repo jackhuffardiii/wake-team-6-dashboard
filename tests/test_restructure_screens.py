@@ -9,7 +9,7 @@ the functions in dashboard/metrics.py.
 
 What the tests expect (design.md):
   * five screens in this order, with these addresses: "Where the points go"
-    (points), "One-lap speed" (speed), "Race pace" (race-pace),
+    (points), "Qualifying speed" (speed), "Race pace" (race-pace),
     "Reliability" (reliability), "Pit lane" (pit-lane);
   * on every screen, the "Through round" slider in the sidebar and at most
     two charts outside expanders;
@@ -49,7 +49,7 @@ from test_screen_points import _bars, _block_with, _figures, _number, _table, _u
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["points", "speed", "race-pace", "reliability", "pit-lane"]
-TITLES = ["where the points go", "one-lap speed", "race pace", "reliability", "pit lane"]
+TITLES = ["where the points go", "qualifying speed", "race pace", "reliability", "pit lane"]
 NAMES = {"haas": "Haas", "close_rivals": "Close rivals", "midfield": "Midfield", "top_four": "Top four"}
 CAUSE_LABEL = {"q1_gap": "Q1 gap", "finishing_rate": "Finishing rate",
                "pit_stops": "Pit stops", "mechanical_rate": "Mechanical failure rate"}
