@@ -27,7 +27,8 @@ import streamlit as st
 ACCENT = "#E6002D"  # Haas red
 NEUTRAL = "#7C7C8A"
 PURPLE = "#C77DFF"
-ACCENT_TINT = "#5C1A26"  # a dark Haas red, for shading single table cells
+ACCENT_TINT = "#5C1A26"  # a dark Haas red, for Haas's row in a table
+CELL_TINT = "#3A3A4A"  # a lighter panel gray, for picking out single table cells
 BACKGROUND = "#15151E"
 PANEL = "#1F1F2B"
 TEXT = "#F0F0F3"
@@ -141,7 +142,8 @@ def split_bar(df: pd.DataFrame, label: str, value: str, kind: str = "points",
     """Parts of a gap, some of them negative: bars from a zero line.
 
     Costs run right of zero, gains left, largest cost on top. The largest
-    cost (or the `highlight` item) gets the accent color; the rest stay neutral. Each bar
+    cost (or the `highlight` item; "" for none, when no bar is Haas) gets the
+    accent color; the rest stay neutral. Each bar
     carries its value, and a thin line marks zero.
     """
     data = df.sort_values(value, ascending=False)
@@ -197,16 +199,16 @@ def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, st
                     widths: dict[str, int]) -> None:
     """A table of exact values with some of it picked out.
 
-    rows (positions) are the subject's own: filled with the accent color.
-    cells (row position, column) are shaded in the light accent, also inside
-    a filled row. widths are in pixels. Every row shows, without scrolling.
+    rows (positions) are the subject's own: filled with dark Haas red, which
+    keeps the text above 4.5 to 1. cells (row position, column) are shaded
+    in a lighter gray, also inside a filled row. widths are in pixels. Every row shows, without scrolling.
     """
     def styles(data: pd.DataFrame) -> pd.DataFrame:
         out = pd.DataFrame("", index=data.index, columns=data.columns)
         for row in rows:
-            out.iloc[row] = f"background-color: {ACCENT}; color: {TEXT}"
+            out.iloc[row] = f"background-color: {ACCENT_TINT}; color: {TEXT}"
         for row, column in cells:
-            out.loc[data.index[row], column] = f"background-color: {ACCENT_TINT}; color: {TEXT}"
+            out.loc[data.index[row], column] = f"background-color: {CELL_TINT}; color: {TEXT}"
         return out
 
     st.dataframe(df.style.apply(styles, axis=None), hide_index=True, width="stretch",

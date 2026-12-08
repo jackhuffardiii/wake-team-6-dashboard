@@ -48,11 +48,19 @@ def screen_reliability() -> None:
 
     st.title("Reliability")
     more = haas["mechanical_failure_rate"] > close["mechanical_failure_rate"]
+    takeaway = (f"Haas's cars broke in {charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries, "
+                f"{'more' if more else 'less'} than the close rivals' "
+                f"{charts.fmt(close['mechanical_failure_rate'], 'percent')}")
+    if breakdowns < 0:  # Haas lost fewer points to breakdowns than its rivals
+        takeaway += f", and breakdowns gain Haas {charts.fmt(-breakdowns, 'points')} points per start on them."
+    elif gap > 0:
+        takeaway += (f", {'but' if more else 'and'} breakdowns are only {charts.fmt(breakdowns, 'points')} "
+                     f"of the {charts.fmt(gap, 'points')} gap.")
+    else:  # early rounds: Haas ahead of its close rivals on points
+        takeaway += (f"; breakdowns cost {charts.fmt(breakdowns, 'points')} points per start while Haas "
+                     f"leads them by {charts.fmt(-gap, 'points')}.")
     charts.headline(
-        f"Haas's cars broke in {charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries, "
-        f"{'more' if more else 'less'} than the close rivals' "
-        f"{charts.fmt(close['mechanical_failure_rate'], 'percent')}, but breakdowns are only "
-        f"{charts.fmt(breakdowns, 'points')} of the {charts.fmt(gap, 'points')} gap.",
+        takeaway,
         f"Haas against the close rivals (positions 5 to 8 except Haas), 2026 through round {through_round}.")
     charts.kpi_row([
         {"label": "Mechanical failures", "value": haas["mechanical_failure_rate"], "kind": "percent",
@@ -62,7 +70,9 @@ def screen_reliability() -> None:
          "delta": slot_value["haas"] - slot_value["close_rivals"],
          "versus": "vs close rivals", "delta_color": "off"},
         {"label": "Breakdowns part", "value": breakdowns, "kind": "points",
-         "delta_text": f"of the {charts.fmt(gap, 'points')} gap", "delta_color": "off", "delta_arrow": "off"},
+         "delta_text": (f"of the {charts.fmt(gap, 'points')} gap" if gap > 0
+                        else f"Haas leads by {charts.fmt(-gap, 'points')}"),
+         "delta_color": "off", "delta_arrow": "off"},
     ])
 
     # The failure rate with counts, and beside it what a grid slot is worth (AC-27)

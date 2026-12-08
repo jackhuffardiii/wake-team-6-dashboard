@@ -122,7 +122,7 @@ def _climbs_table(d: dict[str, pd.DataFrame], total: int) -> None:
     charts.headline(title,
                     "Season rank at the start and end of each climb (1 = best). Middle year: what "
                     "improved first in the two-season climbs. Shaded: the cause that changed most. "
-                    "Solid red row: Haas.")
+                    "Dark red row: Haas.")
     view = {**d, "climbs": shown}
     is_haas = (shown["team_id"] == HAAS[0]) & (shown["from_year"] == HAAS[1])
     charts.highlight_table(_table(view), rows=[i for i, haas_row in enumerate(is_haas) if haas_row],
@@ -146,8 +146,8 @@ def screen_speed() -> None:
 
     st.title("One-lap speed")
     charts.headline(
-        f"Haas is {charts.fmt(q1['haas'] - q1['close_rivals'], 'seconds')} a lap off its close rivals "
-        f"in Q1, and {subject} is what {counts[leader]} of {total} climbing teams improved most.",
+        f"Haas is {charts.fmt(abs(q1['haas'] - q1['close_rivals']), 'seconds')} a lap "
+        f"{'off' if q1['haas'] >= q1['close_rivals'] else 'quicker than'} its close rivals in Q1, and {subject} is what {counts[leader]} of {total} climbing teams improved most.",
         f"2026 qualifying, through round {through_round}; climbs from 7th or lower to 5th or higher, "
         f"{d['climbs']['from_year'].min()} to 2025.")
     charts.kpi_row([

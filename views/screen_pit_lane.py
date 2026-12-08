@@ -33,8 +33,8 @@ def screen_pit_lane() -> None:
     through_round = st.session_state["through_round"]  # the sidebar slider, set in streamlit_app.py
     d = load_screen_5(through_round)
     gap = d["season"].set_index("group")["gap_seconds"]
-    time = d["time"].set_index("group")["gap_seconds"]
-    stops = d["stops"].set_index("group")["stops_per_car"]
+    time = d["time"].set_index("group")
+    stops = d["stops"].set_index("group")
 
     st.title("Pit lane")
     takeaway = (f"Haas's median stop is {charts.fmt(abs(gap['close_rivals']), 'seconds')} "
@@ -51,7 +51,7 @@ def screen_pit_lane() -> None:
     with left:
         charts.headline("Per-stop gap, season", "Seconds per stop; above zero, Haas is slower.")
         bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in VERSUS], "gap": [gap[g] for g in VERSUS]})
-        charts.show(charts.ranked_bar(bars, "group", "gap", kind="seconds", highlight="Close rivals"))
+        charts.show(charts.split_bar(bars, "group", "gap", kind="seconds", highlight=""))
     with right:
         charts.headline("Race by race, vs close rivals", "Seconds per stop, one point per race.")
         by_race = d["by_race"][d["by_race"]["group"] == "close_rivals"]
@@ -61,8 +61,13 @@ def screen_pit_lane() -> None:
     with st.expander("Time per race and stops per car"):
         charts.timing_tower(pd.DataFrame({
             "Group": [GROUP_NAMES[g] for g in stops.index],
-            "Pit-lane time per race gap": [_signed(time[g]) if g in time.index else "—" for g in stops.index],
-            "Stops per classified car": [charts.fmt(stops[g], "points") for g in stops.index],
+            "Pit-lane time per race gap": [
+                f"{_signed(time.loc[g, 'gap_seconds'])} over {time.loc[g, 'races']} races, Haas losing "
+                f"{'more' if time.loc[g, 'gap_seconds'] > 0 else 'less'}" if g in time.index else "—"
+                for g in stops.index],
+            "Stops per classified car": [
+                f"{charts.fmt(r.stops_per_car, 'points')} ({r.stops} stops in {r.classified_starts} classified starts)"
+                for r in stops.itertuples()],
         }))
         st.caption("The per-race gap is Haas's total pit-lane time per classified car minus the group's; "
                    "it swings with each team's number of stops.")

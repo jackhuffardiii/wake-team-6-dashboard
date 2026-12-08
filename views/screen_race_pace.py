@@ -55,7 +55,7 @@ def screen_race_pace() -> None:
     charts.headline("Race pace and everything else, points per start",
                     "Below zero, Haas is ahead of the group.")
     bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in pace.index], "part": pace.values})
-    charts.show(charts.split_bar(bars, "group", "part", highlight="Close rivals"))
+    charts.show(charts.split_bar(bars, "group", "part", highlight=""))
     st.caption("A remainder: it holds whatever grid slot and finishing don't explain.")
 
     with st.expander("Lap gap, finishing position, places gained"):

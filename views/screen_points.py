@@ -114,25 +114,36 @@ def screen_points() -> None:
         takeaway = (f"Haas scores {_two_places(-gap)} more points per start than its close rivals; "
                     f"starting position {'costs' if cost > 0 else 'adds'} {_two_places(abs(cost))}")
     else:
-        takeaway = f"Starting position costs Haas {_two_places(cost)} points per start against its close rivals"
+        takeaway = (f"Starting position {'costs' if cost >= 0 else 'gains'} Haas {_two_places(abs(cost))} "
+                    "points per start against its close rivals")
         takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
     takeaway += "; race pace is ahead." if close["race_pace_cost"] < 0 else "."
     charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
+    close_parts = _split_parts(close, by_cause.loc["close_rivals"])
+    biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
     charts.kpi_row([
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
          "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
         {"label": "Starting position cost", "value": cost, "kind": "points",
-         "delta_text": "largest part", "delta_color": "off"},
+         "delta_text": "largest part" if biggest == "Starting position" else f"{biggest.lower()} is larger",
+         "delta_color": "off"},
         {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
          "delta": standings[ahead_id] - standings["haas"],
          "versus": f"pts behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "off"},
     ])
 
     # The gap to the close rivals in four parts, and the pit lane in seconds
-    close_parts = _split_parts(close, by_cause.loc["close_rivals"])
-    biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
+    largest = close_parts["cost"].max()
+    if gap >= 0:
+        parts_takeaway = (f"{biggest} is the gap to fix first: the close rivals score "
+                          f"{_two_places(gap)} more points per start")
+    elif largest > 0:  # early rounds: Haas ahead overall, but one part still costs it
+        parts_takeaway = (f"Haas leads its close rivals by {_two_places(-gap)} points per start; "
+                          f"{biggest.lower()} still costs it {_two_places(largest)}")
+    else:
+        parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start, ahead on every part"
     charts.headline(
-        f"{biggest} is the gap to fix first: the close rivals score {_two_places(gap)} more points per start",
+        parts_takeaway,
         "Grand Prix points per start, split into parts; a negative part is where Haas is ahead. "
         "Finishing is split by how each non-finish ended. " + group_note,
     )
