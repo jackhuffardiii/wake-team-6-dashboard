@@ -27,11 +27,22 @@ LATEST_RACE_ID = """(
       AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
     ORDER BY r."round" DESC LIMIT 1)"""
 
+# The same, cut off at the "Through round" value `:rnd` (Issue #27).
+RACE_AT_ROUND = """(
+    SELECT r."id" FROM "race" r
+    WHERE r."year" = 2026 AND r."round" <= :rnd
+      AND EXISTS (SELECT 1 FROM "race_result" x WHERE x."race_id" = r."id")
+    ORDER BY r."round" DESC LIMIT 1)"""
 
-def _raw(engine):
-    """Every start since 2022, one row each, with the team's 2026 group.
+# Each reconciliation runs at the default (12) and at two past rounds.
+ROUNDS = [1, 6, 12]
 
-    Groups come from the standings after the latest round: positions 1-4 top
+
+def _raw(engine, rnd=12):
+    """Every start since 2022 (2026 up to round `rnd`), one row each, with the
+    team's 2026 group.
+
+    Groups come from the standings after round `rnd`: positions 1-4 top
     four, 5-8 close rivals (Haas excluded), other 2026 starters midfield.
     """
     # The non-start list and "classified = has a finishing position" mirror the
@@ -40,11 +51,11 @@ def _raw(engine):
         SELECT r."year", rr."constructor_id", rr."grid_position_number" AS grid,
                COALESCE(rr."points", 0) AS pts, rr."position_number" AS pos
         FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
-        WHERE r."year" >= 2022
-          AND rr."position_text" NOT IN ('DNQ','DNPQ','DNS','DNP','EX')""")
+        WHERE r."year" >= 2022 AND (r."year" < 2026 OR r."round" <= :rnd)
+          AND rr."position_text" NOT IN ('DNQ','DNPQ','DNS','DNP','EX')""", {"rnd": rnd})
     standing = read_sql(engine, f"""
         SELECT "constructor_id", "position_number" FROM "race_constructor_standing"
-        WHERE "race_id" = {LATEST_RACE_ID}""")
+        WHERE "race_id" = {RACE_AT_ROUND}""", {"rnd": rnd})
     place = dict(zip(standing["constructor_id"], standing["position_number"]))
     rows["pts"] = rows["pts"].astype(float)
 
@@ -72,8 +83,8 @@ def _groups(season):
     }
 
 
-def _independent_split(engine, first_year=2026):
-    raw = _raw(engine)
+def _independent_split(engine, first_year=2026, rnd=12):
+    raw = _raw(engine, rnd)
     season = raw[raw["year"] == 2026]
     sets = _groups(season)
     curve = (raw[(raw["year"] >= first_year) & raw["grid"].notna()]
@@ -102,11 +113,12 @@ def _independent_split(engine, first_year=2026):
 
 # --- reconciliation -------------------------------------------------------
 
-def test_ac5_points_per_start_reconcile_to_result_rows(engine):
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac5_points_per_start_reconcile_to_result_rows(engine, rnd):
     """Points per start, starts and points per group equal a pandas re-add of
     the raw result rows."""
-    got = points_per_start(engine).set_index("group")
-    _, ppsv, sets, _ = _independent_split(engine)
+    got = points_per_start(engine, through_round=rnd).set_index("group")
+    _, ppsv, sets, _ = _independent_split(engine, rnd=rnd)
     assert set(got.index) == {"haas", "close_rivals", "midfield", "top_four"}
     for name, rows in sets.items():
         assert int(got.loc[name, "starts"]) == len(rows)
@@ -114,12 +126,13 @@ def test_ac5_points_per_start_reconcile_to_result_rows(engine):
         assert float(got.loc[name, "points_per_start"]) == pytest.approx(ppsv[name], abs=1e-9)
 
 
+@pytest.mark.parametrize("rnd", ROUNDS)
 @pytest.mark.parametrize("first_year", [2026, 2025, 2022])
-def test_ac24_grid_curve_reconciles_to_result_rows(engine, first_year):
+def test_ac24_grid_curve_reconciles_to_result_rows(engine, first_year, rnd):
     """Expected points by grid slot equal the mean points per slot re-worked
     from the raw rows, for each of the three curves."""
-    got = expected_points_by_grid(engine, first_year).set_index("grid_position")
-    raw = _raw(engine)
+    got = expected_points_by_grid(engine, first_year, through_round=rnd).set_index("grid_position")
+    raw = _raw(engine, rnd)
     rows = raw[(raw["year"] >= first_year) & raw["grid"].notna()]
     want = rows.groupby("grid")["pts"].agg(["mean", "size"])
     assert {float(g) for g in got.index} == {float(g) for g in want.index}
@@ -128,10 +141,11 @@ def test_ac24_grid_curve_reconciles_to_result_rows(engine, first_year):
         assert int(got.loc[slot, "starts"]) == int(w["size"])
 
 
+@pytest.mark.parametrize("rnd", ROUNDS)
 @pytest.mark.parametrize("first_year", [2026, 2025, 2022])
-def test_ac24_starting_position_cost_reconciles(engine, first_year):
-    got = starting_position_cost(engine, first_year).set_index("group")
-    want, *_ = _independent_split(engine, first_year)
+def test_ac24_starting_position_cost_reconciles(engine, first_year, rnd):
+    got = starting_position_cost(engine, first_year, through_round=rnd).set_index("group")
+    want, *_ = _independent_split(engine, first_year, rnd)
     assert set(got.index) == {"close_rivals", "midfield", "top_four"}
     for name, w in want.items():
         assert float(got.loc[name, "group_expected"]) == pytest.approx(w["group_expected"], abs=1e-9)
@@ -139,9 +153,10 @@ def test_ac24_starting_position_cost_reconciles(engine, first_year):
         assert float(got.loc[name, "cost"]) == pytest.approx(w["start"], abs=1e-9)
 
 
-def test_ac5_finishing_cost_reconciles(engine):
-    got = finishing_cost(engine).set_index("group")
-    want, *_ = _independent_split(engine)
+@pytest.mark.parametrize("rnd", ROUNDS)
+def test_ac5_finishing_cost_reconciles(engine, rnd):
+    got = finishing_cost(engine, through_round=rnd).set_index("group")
+    want, *_ = _independent_split(engine, rnd=rnd)
     assert set(got.index) == {"close_rivals", "midfield"}
     for name in ("close_rivals", "midfield"):
         w = want[name]
@@ -151,12 +166,13 @@ def test_ac5_finishing_cost_reconciles(engine):
         assert float(got.loc[name, "cost"]) == pytest.approx(w["finish"], abs=1e-9)
 
 
+@pytest.mark.parametrize("rnd", ROUNDS)
 @pytest.mark.parametrize("first_year", [2026, 2025, 2022])
-def test_ac5_gap_split_reconciles(engine, first_year):
+def test_ac5_gap_split_reconciles(engine, first_year, rnd):
     """Gap and each part equal the independent working; the three parts add
     back to the gap exactly (nothing is rounded before the sum)."""
-    got = points_gap_split(engine, first_year).set_index("group")
-    want, *_ = _independent_split(engine, first_year)
+    got = points_gap_split(engine, first_year, through_round=rnd).set_index("group")
+    want, *_ = _independent_split(engine, first_year, rnd)
     assert set(got.index) == {"close_rivals", "midfield", "top_four"}
     for name, w in want.items():
         assert float(got.loc[name, "gap"]) == pytest.approx(w["gap"], abs=1e-9)
