@@ -161,6 +161,19 @@ def screen_speed() -> None:
          "delta_color": "off", "delta_arrow": "off"},
     ])
 
+    charts.headline(f"Where they start: Haas lines up {charts.ordinal(round(grid['haas']))} on average, "
+                    f"{charts.fmt(abs(grid['haas'] - grid['close_rivals']), 'points')} places "
+                    f"{'behind' if grid['haas'] >= grid['close_rivals'] else 'ahead of'} its close rivals",
+                    "")
+    positions = pd.DataFrame({"label": [GROUP_NAMES[g] for g in grid.index], "average": grid.values})
+    curve = s["curve"].set_index("grid_position")["expected_points"]
+    charts.show(charts.starting_grid(positions, s["teams"], highlight="Haas", best="Top four",
+                                     slot_points={int(k): float(v) for k, v in curve.items()}))
+    st.caption("Average qualifying position, 2026 so far. Each team takes two slots in the order of its "
+               "average, in its colors; each group's chip sits at the slot its average rounds to, or "
+               "the next free slot when two groups tie. Each slot shows "
+               "the average Grand Prix points of every start from it in 2025 and 2026 so far.")
+
     left, right = st.columns(2)
     with left:
         charts.headline("Q1 gap to the fastest car",
@@ -177,14 +190,5 @@ def screen_speed() -> None:
         st.caption(f"Ties count for each tied cause. {number.capitalize()} climbs show patterns, not a "
                    "formula; 2026 brought a major rules reset.")
 
-    with st.expander("Where they start on the grid"):
-        positions = pd.DataFrame({"label": [GROUP_NAMES[g] for g in grid.index], "average": grid.values})
-        curve = s["curve"].set_index("grid_position")["expected_points"]
-        charts.show(charts.starting_grid(positions, s["teams"], highlight="Haas", best="Top four",
-                                         slot_points={int(k): float(v) for k, v in curve.items()}))
-        st.caption("Average qualifying position, 2026 so far. Each team takes two slots in the order of its "
-                   "average, in its colors; each group's chip sits at the slot its average rounds to, or "
-                   "the next free slot when two groups tie. Each slot shows "
-                   "the average Grand Prix points of every start from it in 2025 and 2026 so far.")
     with st.expander(f"The {NUMBER_WORDS.get(total, total)} climbs, rank by rank"):
         _climbs_table(d, total)

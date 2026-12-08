@@ -172,7 +172,10 @@ def test_every_screen_has_the_slider_and_at_most_two_charts_above_expanders(scre
     app = screens[page]
     _slider(app)
     above = _charts_above_expanders(app.main)
-    assert 1 <= above <= 2, f"{page}: {above} charts outside expanders (design.md: at most two)"
+    # Make it yours: screen 2 leads with the starting grid above its two bar
+    # charts; approved by Jack Huffard, 7 December 2026.
+    most = 3 if page == "speed" else 2
+    assert 1 <= above <= most, f"{page}: {above} charts outside expanders (design.md: at most {most})"
     assert app.expander, f"{page}: detail should sit one click down, in an expander"
 
 
