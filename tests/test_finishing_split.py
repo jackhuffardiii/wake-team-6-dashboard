@@ -12,7 +12,8 @@ not from the functions in dashboard/metrics.py.
 
 import pytest
 
-from dashboard.metrics import finishing_cost, finishing_cost_by_cause
+from dashboard import metrics
+from dashboard.metrics import finishing_cost
 from test_reliability import _entries
 
 ROUNDS = [1, 6, 12]
@@ -41,7 +42,7 @@ def _independent(engine, rnd):
 
 
 def _got(engine, rnd=None):
-    df = finishing_cost_by_cause(engine, through_round=rnd)
+    df = metrics.finishing_cost_by_cause(engine, through_round=rnd)
     return {(r["group"], r["cause"]): float(r["cost"]) for _, r in df.iterrows()}
 
 
