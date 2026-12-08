@@ -1,4 +1,4 @@
-"""Screen 2, "One-lap speed": the biggest part of the gap, and that climbing
+"""Screen 2, "Qualifying speed": the biggest part of the gap, and that climbing
 teams fixed it first (design.md, screen 2; spec AC-1, AC-2, AC-15 to AC-21,
 AC-23, AC-30, AC-32). The climbs moved here from their own screen in #46.
 
@@ -40,6 +40,7 @@ def load_screen_2(through_round: int) -> dict[str, pd.DataFrame]:
         "teams": metrics.team_average_qualifying_position(engine, through_round=through_round),
         "curve": metrics.expected_points_by_grid(engine, first_year=2025, through_round=through_round),
         "worth": metrics.q1_gap_worth(engine, through_round=through_round),
+        "groups": metrics.comparison_groups(engine, through_round=through_round),
     }
 
 
@@ -130,6 +131,23 @@ def _climbs_table(d: dict[str, pd.DataFrame], total: int) -> None:
                            cells=_shaded_cells(view), widths=COLUMN_WIDTHS)
 
 
+def _grid_sections(teams: pd.DataFrame, groups: pd.DataFrame) -> list[tuple[str, int]]:
+    """The grid's sections, (label, last slot), top first: the unbroken run of
+    top-four teams from P1, then of close rivals and Haas, then the rest. Each
+    team holds two slots in qualifying order; an empty run is left out."""
+    group = dict(zip(groups["constructor_id"], groups["group"]))
+    sections, run = [], 0
+    for label, members in (("Top four", {"top_four"}), ("Close rivals and Haas", {"close_rivals", "haas"})):
+        start = run
+        while run < len(teams) and group.get(teams["constructor_id"].iloc[run]) in members:
+            run += 1
+        if run > start:
+            sections.append((label, 2 * run))
+    if run < len(teams):
+        sections.append(("Back of the grid", 2 * len(teams)))
+    return sections
+
+
 def screen_speed() -> None:
     through_round = st.session_state["through_round"]  # the sidebar slider, set in streamlit_app.py
     s = load_screen_2(through_round)
@@ -145,7 +163,7 @@ def screen_speed() -> None:
     leader = counts.index[0]
     subject = MEASURE_NAMES[leader] if leader == "q1_gap" else MEASURE_NAMES[leader].lower()
 
-    st.title("One-lap speed")
+    st.title("Qualifying speed")
     worth = s["worth"].iloc[0]
     takeaway = (f"Haas is {charts.fmt(abs(q1['haas'] - q1['close_rivals']), 'seconds')} a lap "
                 f"{'slower than' if q1['haas'] >= q1['close_rivals'] else 'quicker than'} its close rivals in Q1")
@@ -172,14 +190,13 @@ def screen_speed() -> None:
                     f"{charts.fmt(abs(grid['haas'] - grid['close_rivals']), 'points')} places "
                     f"{'behind' if grid['haas'] >= grid['close_rivals'] else 'ahead of'} its close rivals",
                     "")
-    positions = pd.DataFrame({"label": [GROUP_NAMES[g] for g in grid.index], "average": grid.values})
     curve = s["curve"].set_index("grid_position")["expected_points"]
-    charts.show(charts.starting_grid(positions, s["teams"], highlight="Haas", best="Top four",
+    charts.show(charts.starting_grid(s["teams"], sections=_grid_sections(s["teams"], s["groups"]),
                                      slot_points={int(k): float(v) for k, v in curve.items()}))
-    st.caption("Average qualifying position, 2026 so far. Each team takes two slots in the order of its "
-               "average, in its colors; each group's chip sits at the slot its average rounds to, or "
-               "the next free slot when two groups tie. Each slot shows "
-               "the average Grand Prix points of every start from it in 2025 and 2026 so far.")
+    st.caption("Each team takes two slots in the order of its average qualifying position, 2026 so far, "
+               "in its colors; dotted lines mark where the top four's teams end, then the close rivals' "
+               "and Haas's. Each slot shows the average Grand Prix points of every start from it in "
+               "2025 and 2026 so far.")
 
     left, right = st.columns(2)
     with left:

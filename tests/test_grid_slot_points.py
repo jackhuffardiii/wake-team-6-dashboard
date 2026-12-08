@@ -13,13 +13,13 @@ import pytest
 
 from conftest import open_screen
 from test_points_gap import _raw
-from test_screen_points import GROUPS, _figures
+from test_screen_points import _figures
 
 
 @pytest.mark.parametrize("rnd", [6, 12])
 def test_every_grid_slot_shows_its_points_and_reconciles_to_result_rows(engine, rnd):
     app = open_screen("speed", rnd)
-    grid = next(f for f in _figures(app) if set(GROUPS) <= {t.name for t in f.data})
+    grid = next(f for f in _figures(app) if any(a.name == "P1" for a in f.layout.annotations))
     shown = {}  # slot: its points, the last part of the label named for the slot
     for a in grid.layout.annotations:
         m = re.fullmatch(r"P(\d+)", a.name or "")

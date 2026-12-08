@@ -22,7 +22,7 @@ midfield (everyone outside the top four except Haas), top four.
 | # | Screen | Chart above the fold | Why | One click down | Tiles |
 |---|---|---|---|---|---|
 | 1 | Where the points go | Bars from a zero line, four parts of the 1.18 gap to the close rivals: starting position, race pace and everything else, breakdowns, crashes. Below it, climb arrows for the six turnarounds from 7th or 8th to 4th or 5th | Which part to fix first, in five seconds; then proof that teams in Haas's spot have climbed, and what changed | The same split against the midfield, the top-four gap, the grid-curve range note, the front-to-close-rivals line, the standings tie-out as a timing tower | Points per start (vs close rivals) · starting position cost · standings position and points (vs 6th) |
-| 2 | One-lap speed | The starting grid of cars (Make it yours: it leads the screen, a third chart above the fold, approved by Jack Huffard), then two ranked bar charts side by side: Q1 gap (four groups) and the count of climbs where each cause changed most | The biggest part of the gap, and that climbing teams fixed it first | The climb dropdown and the climbs table with its middle-year column | Q1 gap (vs close rivals) · average qualifying position (vs close rivals) · climbs where Q1 gap led |
+| 2 | Qualifying speed | The starting grid of cars (Make it yours: it leads the screen, a third chart above the fold, approved by Jack Huffard), then two ranked bar charts side by side: Q1 gap (four groups) and the count of climbs where each cause changed most | The biggest part of the gap, and that climbing teams fixed it first | The climb dropdown and the climbs table with its middle-year column | Q1 gap (vs close rivals) · average qualifying position (vs close rivals) · climbs where Q1 gap led |
 | 3 | Race pace | Ranked bars of the race pace and everything else part, against the close rivals and the midfield | Shows Haas is ahead here, so it is not where the money goes | Fastest race lap gap, average finishing position and places gained, as a timing tower | Race pace part (vs close rivals) · fastest race lap gap (vs close rivals) · places gained (vs close rivals) |
 | 4 | Reliability | Two ranked bar charts side by side: mechanical failure rate with counts, and what a grid slot is worth | Haas breaks down more often but loses little, because it starts near the back | Finishing rate and incident rate as a timing tower; points lost per entry, labelled an estimate | Mechanical failure rate (vs close rivals) · grid slot worth (vs close rivals) · breakdowns part of the gap |
 | 5 | Pit lane | Ranked bars of the per-stop gap against the three groups, and a line of the per-stop gap race by race against the close rivals | The season answer, then whether it is steady | Per-race pit-lane time gap and stops per classified car, as a timing tower | Per-stop gap vs close rivals · vs midfield · vs top four |
@@ -35,7 +35,7 @@ slider in the sidebar.
 
 ```
 SIDEBAR                     | ▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚ (checkered strip)
-▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚     | Starting position costs Haas 1.41 points per start against its
+▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚     | Put 2027 money into qualifying speed: starting position costs Haas 1.41 points per start against its
 Through round  [====|] 12   | close rivals, more than the whole 1.18 gap
 After the <round 12 GP>     |
                             | [Points per start ] [Starting position] [Standings      ]
@@ -43,11 +43,12 @@ After the <round 12 GP>     |
                             | [-1.18 vs close   ] [largest part     ] [-42 pts vs 6th ]
                             |
                             | -- Race pace is the one part that runs in Haas's favor --------
-                            |  Against close rivals (gap 1.18)
-                            |  Starting position   |████████████ 1.41   (Haas red)
-                            |  Breakdowns          |█ 0.07
-                            |  Crashes             |▌ 0.03
-                            |  Race pace + other ███|  -0.32
+                            |  Waterfall, against close rivals
+                            |  Qualifying speed (where Haas starts)|████████████ +1.41  (Haas red)
+                            |  Reliability (breakdowns)          |            █ +0.07
+                            |  Crashes                           |             ▌ +0.03
+                            |  Race pace and everything else     |          ███ -0.32
+                            |  Gap to the close rivals           |[□□□□□□□□□□] 1.18  (outlined)
                             |  Note: Haas's pit stops are 1.50 s slower than the close rivals'.
                             |
                             | -- Six teams have climbed from 7th or 8th to 4th or 5th since --
@@ -72,7 +73,7 @@ After the <round 12 GP>     |
 
 ▌ is the team's livery chip. ▸ is a closed expander.
 
-### Screen 2. One-lap speed
+### Screen 2. Qualifying speed
 
 ```
 SIDEBAR                     | ▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚
@@ -87,10 +88,15 @@ Through round  [====|] 12   | Haas is 0.30 s a lap slower than its close rivals 
                             | -- Haas lines up 15th on average, 3.40 places behind its close -
                             |    rivals
                             |    starting grid of team cars in livery, two per team, lights
-                            |    above P1, each slot with its points per start:
+                            |    centered over a checkered start line, each slot with its
+                            |    points per start, no group chips:
                             |      P1 [Mercedes · 20.72]   P2 [Mercedes · …]
-                            |      ...
+                            |      ...            Top four
+                            |      · · · · · · · · · ·  (after P8)  · · · · · · · ·
+                            |      ...      Close rivals and Haas
                             |      P15 [Haas, red]         P16 [Haas, red]
+                            |      · · · · · · · · · · (after P16)  · · · · · · · ·
+                            |      ...        Back of the grid
                             |
                             | -- Haas is 1.25 s off the  ----  -- The Q1 gap changed most ----
                             |    fastest Q1 lap, ahead only       in 8 of 12 climbs
@@ -219,9 +225,10 @@ change, with this file updated in the same commit.
 | Shares of a whole (up to five parts) | Horizontal bars of percentages, not a pie | `charts.ranked_bar(kind="percent")` |
 | Exact values someone will look up | A timing tower: a table with position numbers, team chips and gaps, styled like the broadcast tower | `charts.timing_tower` |
 | Parts of a gap, some of them negative | Horizontal bars from a zero line: costs right, gains left; the largest cost in Haas red | `charts.split_bar` |
+| Parts that add up to a gap (screen 1) | A waterfall from zero: costs first, largest on top, then gains, each floating from where the last ended; the total as an outlined bar at the bottom; the largest cost in Haas red; parts named by budget lever | `charts.waterfall` |
 | How often each item was the answer, across cases | Horizontal bars of counts, largest at the top | `charts.ranked_bar(kind="count")` |
 | Where teams moved from and to, across seasons | One row per climb with an arrow from start position to finish position, labelled with its cause (a slope chart would hide climbs that share a start and finish) | `charts.climb_arrows` |
-| Average positions on the grid | A two-column starting grid of top-down cars under the five starting lights: each 2026 team takes two slots in the order of its average qualifying position, in its livery; each group's chip sits at its slot | `charts.starting_grid` |
+| Average positions on the grid | A two-column starting grid of top-down cars under the five starting lights: each 2026 team takes two slots in the order of its average qualifying position, in its livery; a labelled dotted line marks where the top four's teams end, then the close rivals' and Haas's; no group chips (Jack Huffard, 8 December 2026) | `charts.starting_grid` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.

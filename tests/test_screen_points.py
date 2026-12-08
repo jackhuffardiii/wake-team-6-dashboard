@@ -36,7 +36,9 @@ import plotly.io as pio
 import pytest
 
 from conftest import open_screen, scalar
+from dashboard import metrics
 from dashboard.metrics import read_sql
+from views.screen_points import GROUP_NAMES
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = ["Haas", "Close rivals", "Midfield", "Top four"]
@@ -101,7 +103,10 @@ def _figures(app):
 
 
 def _bars(fig) -> dict:
-    """Label to value; a trailing "(23 laps)" on a label is not part of the name."""
+    """Label to value; a trailing "(23 laps)" on a label is not part of the name.
+    A chart with no traces (the starting grid, all images) has no bars."""
+    if not fig.data or fig.data[0].y is None:
+        return {}
     labels = [re.sub(r"\s*\(.*\)\s*$", "", str(y)) for y in fig.data[0].y]
     return dict(zip(labels, [float(x) for x in _unpack(fig.data[0].x)]))
 
@@ -148,19 +153,6 @@ def _table(app, column: str) -> pd.DataFrame:
 def _group_table(app, column: str) -> pd.DataFrame:
     df = _table(app, column)
     return df.set_index("Group") if "Group" in df.columns else df
-
-
-def _grid(app) -> dict:
-    """The starting grid on screen 2: {group: average qualifying position}.
-
-    design.md draws it with `charts.starting_grid`: one trace per group, named
-    for the group, carrying its unrounded average in `customdata[0][0]`.
-    """
-    for fig in _figures(app):
-        named = {t.name: t for t in fig.data}
-        if set(named) == set(GROUPS) and all(t.customdata is not None for t in named.values()):
-            return {g: float(_unpack(named[g].customdata)[0][0]) for g in GROUPS}
-    pytest.fail("no starting grid on screen with one trace per group")
 
 
 def _lap_gap(app) -> dict:
@@ -233,9 +225,15 @@ def _expected_per_start(starts, ids) -> float:
 # AC-1 and AC-2: one-lap speed, now on screen 2
 # ---------------------------------------------------------------------------
 
-def test_ac1_average_qualifying_position_by_group(speed):
-    shown = {g: f"{v:.2f}" for g, v in _grid(speed).items()}
-    assert shown == {"Haas": "15.21", "Close rivals": "11.81", "Midfield": "15.21", "Top four": "4.53"}
+def test_ac1_average_qualifying_position_by_group(speed, engine):
+    """The group chips came off the grid (approved by Jack Huffard, 8 December
+    2026): Haas's 15.21 and its 3.40 to the close rivals' 11.81 stay on screen in
+    the tile, and every group's figure still reconciles below."""
+    tile = _tile(speed, "average qualifying position")
+    assert tile.value == "15.21" and "3.40" in tile.delta
+    shown = metrics.average_qualifying_position(engine).set_index("group")["average_position"]
+    assert {GROUP_NAMES[g]: f"{v:.2f}" for g, v in shown.items()} == {
+        "Haas": "15.21", "Close rivals": "11.81", "Midfield": "15.21", "Top four": "4.53"}
 
 
 def test_ac1_haas_qualifying_position_reconciles_to_qualifying_rows(speed, engine):
@@ -243,7 +241,7 @@ def test_ac1_haas_qualifying_position_reconciles_to_qualifying_rows(speed, engin
         SELECT AVG(q."position_number")::float8 FROM "qualifying_result" q
         JOIN "race" r ON r."id" = q."race_id"
         WHERE r."year" = 2026 AND q."constructor_id" = 'haas'""")
-    assert round(_grid(speed)["Haas"], 2) == round(float(independent), 2)
+    assert _tile(speed, "average qualifying position").value == f"{float(independent):.2f}"
 
 
 def test_ac2_q1_gap_to_fastest_by_group(speed):
@@ -345,7 +343,8 @@ def test_all_groups_average_qualifying_position_reconciles_to_qualifying_rows(sp
         SELECT q."constructor_id", q."position_number"::float8 AS pos
         FROM "qualifying_result" q JOIN "race" r ON r."id" = q."race_id"
         WHERE r."year" = 2026 AND q."position_number" IS NOT NULL""")
-    grid = _grid(speed)
+    grid = {GROUP_NAMES[g]: v for g, v in
+            metrics.average_qualifying_position(engine).set_index("group")["average_position"].items()}
     for group, ids in _group_ids(engine).items():
         independent = rows[rows["constructor_id"].isin(ids)]["pos"].mean()
         assert round(grid[group], 2) == round(independent, 2), group
@@ -572,3 +571,17 @@ def test_every_headline_tile_and_chart_goes_through_charts_py():
     assert not direct, f"drawn outside dashboard/charts.py: {direct}"
     for helper in ["headline", "kpi_row", "split_bar", "ranked_bar", "show"]:
         assert f"charts.{helper}" in called, f"screen 1 never calls charts.{helper}"
+
+
+def test_headline_states_the_budget_call(screen):
+    """Screen 1 opens with the recommendation in budget words (step-back, 8 December)."""
+    first = str(screen.subheader[0].value)
+    assert "qualifying speed" in first.lower() and "1.41" in first, (
+        f"the first headline should name qualifying speed as where 2027 money goes; found {first!r}")
+
+
+def test_split_is_a_waterfall_ending_at_the_gap(screen):
+    """The parts sit in the first trace; a second trace is the total gap (1.18)."""
+    totals = [float(_unpack(fig.data[1].x)[0]) for fig in _figures(screen)
+              if len(fig.data) == 2 and fig.data[1].y[0].startswith("Gap to the close rivals")]
+    assert totals and f"{totals[0]:.2f}" == "1.18", f"no waterfall total of 1.18 on screen 1; found {totals}"

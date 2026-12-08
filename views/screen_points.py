@@ -22,6 +22,9 @@ GROUP_NAMES = {"haas": "Haas", "close_rivals": "Close rivals",
 PART_NAMES = {"starting_position_cost": "Starting position",
               "race_pace_cost": "Race pace and everything else"}
 CAUSE_PARTS = {"breakdowns": "Breakdowns", "crashes": "Crashes", "no_reason": "No reason given"}
+# Each part as the budget lever it belongs to, on screen only (the parts keep their names)
+LEVER_NAMES = {"Starting position": "Qualifying speed (where Haas starts)",
+               "Breakdowns": "Reliability (breakdowns)"}
 MEASURE_NAMES = {"q1_gap": "Q1 gap", "finishing_rate": "Finishing rate",
                  "mechanical_rate": "Mechanical failure rate", "pit_stops": "Pit stops"}
 
@@ -110,16 +113,21 @@ def screen_points() -> None:
 
     # Headline and the three tiles
     cost, gap = float(close["starting_position_cost"]), float(close["gap"])
+    close_parts = _split_parts(close, by_cause.loc["close_rivals"])
+    biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
     if gap < 0:  # early rounds: Haas ahead of its close rivals
         takeaway = (f"Haas scores {_two_places(-gap)} more points per start than its close rivals; "
                     f"starting position {'costs' if cost > 0 else 'adds'} {_two_places(abs(cost))}")
     else:
-        takeaway = (f"Starting position {'costs' if cost >= 0 else 'gains'} Haas {_two_places(abs(cost))} "
+        takeaway = (f"starting position {'costs' if cost >= 0 else 'gains'} Haas {_two_places(abs(cost))} "
                     "points per start against its close rivals")
         takeaway += f", more than the whole {_two_places(gap)} gap" if cost > gap else f" of a {_two_places(gap)} gap"
-    charts.headline(takeaway,"Grand Prix points per start, Haas against the close rivals. " + group_note)
-    close_parts = _split_parts(close, by_cause.loc["close_rivals"])
-    biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
+        # The budget call, in budget words, when where Haas starts is the biggest part
+        if biggest == "Starting position":
+            takeaway = "Put 2027 money into qualifying speed: " + takeaway
+        else:
+            takeaway = takeaway[0].upper() + takeaway[1:]
+    charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
     charts.kpi_row([
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
          "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
@@ -147,10 +155,11 @@ def screen_points() -> None:
         parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start, ahead on every part"
     charts.headline(
         parts_takeaway,
-        "Grand Prix points per start, split into parts; a negative part is where Haas is ahead. "
+        "Grand Prix points per start. Each bar starts where the one above ended; a bar running left "
+        "is where Haas is ahead, and the outlined bar is the whole gap. "
         "Finishing is split by how each non-finish ended. " + group_note,
     )
-    charts.show(charts.split_bar(close_parts, "part", "cost"))
+    charts.show(charts.waterfall(close_parts, "part", "cost", "Gap to the close rivals", display=LEVER_NAMES))
     pit = d["pit"].set_index("group")["gap_seconds"]
     if "close_rivals" in pit.index:
         stop = float(pit["close_rivals"])
@@ -173,7 +182,8 @@ def screen_points() -> None:
     # One click down: the midfield, the top four, and the tie-out
     with st.expander("Against the midfield, the top four, and the standings tie-out"):
         st.markdown(f"**Against the midfield: gap {_two_places(mid['gap'])}**")
-        charts.show(charts.split_bar(_split_parts(mid, by_cause.loc["midfield"]), "part", "cost"))
+        charts.show(charts.waterfall(_split_parts(mid, by_cause.loc["midfield"]), "part", "cost",
+                                     "Gap to the midfield", display=LEVER_NAMES))
 
         c25 = d["split_2025"].set_index("group").loc["close_rivals"]
         c22 = d["split_2022"].set_index("group").loc["close_rivals"]
