@@ -21,6 +21,7 @@ def load_screen_2() -> dict[str, pd.DataFrame]:
     return {
         "rates": metrics.reliability_rates(engine),
         "lost": metrics.points_lost_to_failures(engine),
+        "slots": metrics.starting_position_cost(engine),
     }
 
 
@@ -63,15 +64,35 @@ def screen_reliability() -> None:
     ])
 
     # Points lost to mechanical failures per entry, an estimate
+    # What a grid slot is worth to each group (AC-27): the mean expected points
+    # from its grid slots, as in starting position cost on screen 1.
+    slots = d["slots"].set_index("group")
+    slot_value = {"haas": float(slots["haas_expected"].iloc[0]), **slots["group_expected"].to_dict()}
     lost_df = pd.DataFrame({"group": [GROUP_NAMES[g] for g in lost.index], "lost": lost.values})
+    slot_df = pd.DataFrame({"group": [GROUP_NAMES[g] for g in lost.index],
+                            "value": [slot_value[g] for g in lost.index]})
     charts.headline(
-        f"Failures cost Haas {charts.fmt(lost['haas'], 'points')} points per entry, "
-        f"against {charts.fmt(lost['close_rivals'], 'points')} for the close rivals",
-        "Estimated Grand Prix points lost to mechanical failures, per entry. 2026 season so far.",
+        f"Failures cost Haas only {charts.fmt(lost['haas'], 'points')} points per entry because it starts "
+        f"near the back, where a grid slot is worth {charts.fmt(slot_value['haas'], 'points')} points",
+        "Estimated Grand Prix points lost to mechanical failures, and the mean expected points "
+        "from each group's grid slots, per entry. 2026 season so far.",
     )
-    charts.show(charts.ranked_bar(lost_df, "group", "lost", kind="points", highlight="Haas"))
-    st.caption("This is an estimate: each failure counts the points a car is expected to score "
-               "from its grid slot, on the 2026 curve. A failure with no grid slot counts as zero.")
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**Points lost to failures, per entry**")
+        charts.show(charts.ranked_bar(lost_df, "group", "lost", kind="points", highlight="Haas"))
+    with right:
+        st.markdown("**What a grid slot is worth**")
+        charts.show(charts.ranked_bar(slot_df, "group", "value", kind="points", highlight="Haas"))
+    at_close_slots = haas["mechanical_failure_rate"] * slot_value["close_rivals"]
+    st.caption(
+        "This is an estimate: each failure counts the points a car is expected to score "
+        "from its grid slot, on the 2026 curve. A failure with no grid slot counts as zero. "
+        f"At the close rivals' grid slots, Haas's {charts.fmt(haas['mechanical_failure_rate'], 'percent')} "
+        f"failure rate would cost {charts.fmt(at_close_slots, 'points')} points per entry, against their "
+        f"{charts.fmt(lost['close_rivals'], 'points')}; an estimate that assumes a failure is as likely "
+        "from any grid slot."
+    )
 
     # Mechanical failure rate, with counts, and the incident rate table
     labels = {r.Index: f"{GROUP_NAMES[r.Index]} ({r.mechanical_failures} of {r.entries})"
