@@ -698,6 +698,24 @@ def pit_stop_gap_season(engine: sqlalchemy.Engine, through_round: int | None = N
     return _season_mean(pit_stop_gap_by_race(engine, through_round))
 
 
+def pit_stop_time_season(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
+    """Each group's typical stop: the mean of its per-race median stop, in seconds.
+
+    Built from `pit_stop_gap_by_race`, so each comparison group covers the
+    races where both it and Haas stopped, and Haas covers every race where it
+    stopped. When every group stopped in all of Haas's races (as through
+    round 12), Haas minus a group equals that group's per-stop gap.
+    One row per group: `haas`, `close_rivals`, `midfield`, `top_four`.
+    Columns: `group`, `races` and `stop_seconds` (unrounded).
+    """
+    by_race = pit_stop_gap_by_race(engine, through_round)
+    haas = by_race.drop_duplicates("race_id")["haas_median_seconds"]
+    groups = by_race.groupby("group")["group_median_seconds"].agg(["size", "mean"])
+    rows = [("haas", len(haas), haas.mean())] + [
+        (g, int(groups.loc[g, "size"]), groups.loc[g, "mean"]) for g in ("close_rivals", "midfield", "top_four")]
+    return pd.DataFrame(rows, columns=["group", "races", "stop_seconds"])
+
+
 def pit_time_gap_by_race(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Haas's pit-lane time gap per classified car in each 2026 race so far.
 

@@ -33,6 +33,7 @@ NEUTRAL = "#7C7C8A"
 PURPLE = "#C77DFF"
 ACCENT_TINT = "#5C1A26"  # a dark Haas red, for Haas's row in a table
 CELL_TINT = "#3A3A4A"  # a lighter panel gray, for picking out single table cells
+YELLOW = "#FFD12E"  # a slower sector on the F1 timing screen: Haas slower that race (red marks Haas, never a loss)
 LAMP = "#FF1E1E"  # the starting lights: decoration only, never data (design.md, Make it yours)
 BACKGROUND = "#15151E"
 PANEL = "#1F1F2B"
@@ -137,7 +138,8 @@ def ranked_bar(
         cliponaxis=False,
         hovertemplate=f"%{{y}}: %{{x:{d3}}}{unit}<extra></extra>",
     )
-    fig.update_yaxes(categoryorder="total ascending", title=None)
+    # automargin: long names such as "Midfield (28 of 144)" get room instead of being cut off
+    fig.update_yaxes(categoryorder="total ascending", title=None, automargin=True)
     fig.update_xaxes(visible=False, rangemode="tozero")
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
@@ -217,6 +219,130 @@ def waterfall(df: pd.DataFrame, label: str, value: str, total_label: str, kind: 
     fig.update_xaxes(visible=False, range=[low - pad, high + pad])
     fig.add_vline(x=0, line_color=TEXT, line_width=1)
     return _house(fig, height=max(200, 34 * len(rows) + 60))
+
+
+def _ticks(axis_range: list[float], values: list[float]) -> list[float] | None:
+    """Round tick marks across `axis_range`, none below zero when every value is
+    zero or more (a padded axis must not show "-0.20 points lost")."""
+    import math
+    lo, hi = axis_range
+    rough = (hi - lo) / 5
+    step = 10 ** math.floor(math.log10(rough))
+    step *= next(m for m in (1, 2, 2.5, 5, 10) if rough <= m * step)
+    first = math.ceil(lo / step) * step
+    ticks = [round(first + i * step, 10) for i in range(int((hi - first) / step) + 1)]
+    return [t for t in ticks if t >= 0] if min(values) >= 0 else ticks
+
+
+def quadrant(df: pd.DataFrame, label: str, x: str, y: str, x_title: str, y_title: str,
+             reference: str, corners: dict[str, str], x_kind: str = "points", y_kind: str = "points",
+             highlight: str = "Haas") -> go.Figure:
+    """Two measures at once: one labelled dot per item, a 2x2 split.
+
+    Dashed lines cross at the `reference` item (the close rivals), so each
+    other dot sits in a corner that says, in words, how it compares; `corners`
+    gives those words for "top_left", "top_right", "bottom_left" and
+    "bottom_right". The highlighted item is Haas red, the rest gray. Each
+    dot's name is its text, written above it.
+    """
+    names = list(df[label])
+    xs, ys = [float(v) for v in df[x]], [float(v) for v in df[y]]
+    dx, dy = _D3[x_kind], _D3[y_kind]
+    ux, uy = _SUFFIX.get(x_kind, ""), _SUFFIX.get(y_kind, "")
+    fig = go.Figure(go.Scatter(
+        x=xs, y=ys, text=names, mode="markers+text", textposition="top center",
+        marker={"color": [ACCENT if n == highlight else NEUTRAL for n in names], "size": 16,
+                "line": {"color": BACKGROUND, "width": 2}},
+        textfont={"color": TEXT, "size": 13}, cliponaxis=False,
+        hovertemplate=f"%{{text}}: %{{x:{dx}}}{ux}, %{{y:{dy}}}{uy}<extra></extra>",
+    ))
+
+    def span(values, low_pad, high_pad):
+        lo, hi = min(values), max(values)
+        room = (hi - lo) or 1
+        return [lo - low_pad * room, hi + high_pad * room]
+
+    # Room above and below the dots, so the corner words never sit on a dot
+    x_range, y_range = span(xs, 0.2, 0.2), span(ys, 0.35, 0.35)
+    rx, ry = xs[names.index(reference)], ys[names.index(reference)]
+    dash = {"color": TEXT_DIM, "width": 1, "dash": "dash"}
+    fig.add_shape(type="line", x0=rx, x1=rx, y0=y_range[0], y1=y_range[1], line=dash, layer="below")
+    fig.add_shape(type="line", x0=x_range[0], x1=x_range[1], y0=ry, y1=ry, line=dash, layer="below")
+    spots = {"top_left": (0, 1, "left", "top"), "top_right": (1, 1, "right", "top"),
+             "bottom_left": (0, 0, "left", "bottom"), "bottom_right": (1, 0, "right", "bottom")}
+    for corner, text in corners.items():
+        px_, py_, xa, ya = spots[corner]
+        fig.add_annotation(x=px_, y=py_, xref="paper", yref="paper", text=text, showarrow=False,
+                           xanchor=xa, yanchor=ya, font={"color": TEXT_DIM, "size": 12})
+    fig.update_xaxes(title=x_title, range=x_range, tickformat=dx, ticksuffix=ux, gridcolor=PANEL,
+                     zeroline=False, tickfont={"color": TEXT_DIM}, tickvals=_ticks(x_range, xs))
+    fig.update_yaxes(title=y_title, range=y_range, tickformat=dy, ticksuffix=uy, gridcolor=PANEL,
+                     zeroline=False, tickfont={"color": TEXT_DIM}, automargin=True, tickvals=_ticks(y_range, ys))
+    fig = _house(fig, height=400)
+    fig.update_layout(margin={"l": 10, "r": 20, "t": 10, "b": 10})
+    return fig
+
+
+def stopwatch(df: pd.DataFrame, label: str, value: str, kind: str = "seconds",
+              highlight: str = "Haas") -> go.Figure:
+    """Times that differ by little: one dot per item on its own lane, on an
+    axis zoomed in on the times (it does not start at zero), quickest on top.
+
+    The highlighted item is Haas red, the quickest purple, like a fastest
+    sector; each dot carries its time.
+    """
+    data = df.sort_values(value)
+    names, values = list(data[label]), [float(v) for v in data[value]]
+    d3, unit = _D3[_kind(kind, max(values))], _SUFFIX.get(kind, "")
+    colors = [ACCENT if n == highlight else PURPLE if i == 0 else NEUTRAL for i, n in enumerate(names)]
+    fig = go.Figure(go.Scatter(
+        x=values, y=names, mode="markers+text", texttemplate=f"%{{x:{d3}}}{unit}",
+        textposition="middle right", textfont={"color": TEXT, "size": 13}, cliponaxis=False,
+        marker={"color": colors, "size": 18, "line": {"color": BACKGROUND, "width": 2}},
+        hovertemplate=f"%{{y}}: %{{x:{d3}}}{unit}<extra></extra>",
+    ))
+    lo, hi = min(values), max(values)
+    room = (hi - lo) or 1
+    x_range = [lo - 0.25 * room, hi + 0.35 * room]
+    for name in names:  # a lane for each item, like the pit lane itself
+        fig.add_shape(type="line", x0=x_range[0], x1=x_range[1], y0=name, y1=name,
+                      line={"color": PANEL, "width": 10}, layer="below")
+    fig.update_xaxes(range=x_range, tickformat=d3, ticksuffix=unit, side="top", gridcolor=PANEL,
+                     zeroline=False, tickfont={"color": TEXT_DIM})
+    fig.update_yaxes(categoryorder="array", categoryarray=names[::-1], title=None, automargin=True)
+    return _house(fig, height=max(220, 48 * len(names) + 70))
+
+
+def sector_squares(df: pd.DataFrame, row: str, col: str, value: str, kind: str = "seconds",
+                   rows: list[str] | None = None) -> go.Figure:
+    """Race by race at a glance, like the sector colours on the F1 timing
+    screen: one square per row and race, F1 yellow where Haas was slower
+    (the value is above zero), purple where it was faster, gray where there
+    is no value. The value shows on hover; each row ends with its count of
+    slower races.
+    """
+    rows = rows or list(dict.fromkeys(df[row]))
+    cols = sorted(int(c) for c in df[col].unique())
+    wide = df.pivot(index=row, columns=col, values=value).reindex(index=rows, columns=cols)
+    z = [[(1 if v > 0 else -1) if pd.notna(v) else 0 for v in r] for r in wide.values]
+    custom = [[float(v) if pd.notna(v) else None for v in r] for r in wide.values]
+    d3, unit = _D3[kind], _SUFFIX.get(kind, "")
+    fig = go.Figure(go.Heatmap(
+        x=cols, y=rows, z=z, customdata=custom, zmin=-1, zmax=1, showscale=False, xgap=5, ygap=5,
+        colorscale=[[0.0, PURPLE], [0.5, CELL_TINT], [1.0, YELLOW]],
+        hovertemplate=f"%{{y}}, round %{{x}}: %{{customdata:+{d3}}}{unit}<extra></extra>",
+    ))
+    for name, codes in zip(rows, z):
+        slower = sum(c == 1 for c in codes)
+        fig.add_annotation(x=cols[-1] + 0.6, y=name, text=f"slower in {slower} of {sum(c != 0 for c in codes)}",
+                           showarrow=False, xanchor="left", font={"color": TEXT_DIM, "size": 13})
+    fig.update_xaxes(tickvals=cols, ticktext=[f"R{c}" for c in cols], side="top", showgrid=False,
+                     zeroline=False, tickfont={"color": TEXT_DIM}, range=[cols[0] - 0.5, cols[-1] + 0.5])
+    fig.update_yaxes(categoryorder="array", categoryarray=rows[::-1], title=None, automargin=True,
+                     showgrid=False, zeroline=False)
+    fig = _house(fig, height=52 * len(rows) + 50)
+    fig.update_layout(margin={"l": 0, "r": 130, "t": 30, "b": 0})
+    return fig
 
 
 def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> go.Figure:

@@ -22,6 +22,7 @@ def load_screen_5(through_round: int) -> dict[str, pd.DataFrame]:
         "season": metrics.pit_stop_gap_season(engine, through_round=r),
         "time": metrics.pit_time_gap_season(engine, through_round=r),
         "stops": metrics.stops_per_classified_car(engine, through_round=r),
+        "stop_time": metrics.pit_stop_time_season(engine, through_round=r),
     }
 
 
@@ -49,31 +50,50 @@ def screen_pit_lane() -> None:
                      "delta_color": "off", "delta_arrow": "off"}
                     for g in VERSUS])
 
-    left, right = st.columns(2)
-    with left:
-        lo, hi = (charts.fmt(abs(v), "seconds") for v in (gap[VERSUS].min(), gap[VERSUS].max()))
-        charts.headline(f"Haas loses {lo} to {hi} a stop to every group" if (gap[VERSUS] > 0).all()
-                        else "Per-stop gap against each group", "Seconds per stop; above zero, Haas is slower.")
-        bars = pd.DataFrame({"group": [GROUP_NAMES[g] for g in VERSUS], "gap": [gap[g] for g in VERSUS]})
-        charts.show(charts.split_bar(bars, "group", "gap", kind="seconds", highlight=""))
-    with right:
-        by_race = d["by_race"][d["by_race"]["group"] == "close_rivals"]
-        slower = int((by_race["gap_seconds"] > 0).sum())
-        charts.headline(f"Haas was slower than its close rivals in {slower} of {len(by_race)} race{'s' if len(by_race) != 1 else ''}",
-                        "Seconds per stop, one point per race.")
-        charts.show(charts.trend_line(by_race, "round", "gap_seconds", kind="seconds"))
-    st.caption("Pit-lane time includes driving through the lane, not only the stop itself.")
+    # One chart of real stop times instead of two charts of gaps (#29): the
+    # difference between Haas's bar and a group's is that group's tile.
+    stop_time = d["stop_time"].set_index("group")["stop_seconds"]
+    slowest = stop_time.idxmax() == "haas"
+    charts.headline(f"Haas's typical stop takes {charts.fmt(stop_time['haas'], 'seconds')}"
+                    + (", the slowest of any group" if slowest else ""),
+                    "Median pit-lane time per stop in each race, averaged over the season so far. Quickest group in purple.")
+    def label(g: str) -> str:  # each group's label carries its gap to Haas, the number on its tile
+        if g == "haas":
+            return "Haas"
+        diff = stop_time["haas"] - stop_time[g]
+        return f"{GROUP_NAMES[g]} ({charts.fmt(abs(diff), 'seconds')} {'quicker' if diff > 0 else 'slower'})"
 
-    with st.expander("Time per race and stops per car"):
+    times = pd.DataFrame({"group": [label(g) for g in stop_time.index], "seconds": stop_time.values})
+    # A stopwatch strip, zoomed in on the times, so a 1.5 s gap is visible (#29)
+    charts.show(charts.stopwatch(times, "group", "seconds", kind="seconds", highlight="Haas"))
+    st.caption("Pit-lane time includes driving through the lane, not only the stop itself. Gaps are worked "
+               "out before rounding, so one can differ by 0.01 s from the difference of the times shown.")
+
+    with st.expander("Race by race, time per race and stops per car"):
+        by_race = d["by_race"]
+        close_rows = by_race[by_race["group"] == "close_rivals"]
+        slower = int((close_rows["gap_seconds"] > 0).sum())
+        charts.headline(f"Haas was slower than its close rivals in {slower} of {len(close_rows)} "
+                        f"race{'s' if len(close_rows) != 1 else ''}",
+                        "One square per race, like sector colours on the timing screen: yellow where Haas's "
+                        "median stop was slower than the group's, purple where it was faster. Hover for the seconds.")
+        # Sector squares instead of a table of 36 signed numbers (#29)
+        squares = by_race.assign(row=by_race["group"].map(lambda g: f"vs {GROUP_NAMES[g].lower()}"))
+        charts.show(charts.sector_squares(squares, "row", "round", "gap_seconds", kind="seconds",
+                                          rows=[f"vs {GROUP_NAMES[g].lower()}" for g in VERSUS]))
+
+        races = int(time["races"].max()) if len(time) else 0
         charts.timing_tower(pd.DataFrame({
             "Group": [GROUP_NAMES[g] for g in stops.index],
             "Pit-lane time per race gap": [
-                f"{_signed(time.loc[g, 'gap_seconds'])} over {time.loc[g, 'races']} races, Haas losing "
-                f"{'more' if time.loc[g, 'gap_seconds'] > 0 else 'less'}" if g in time.index else "—"
-                for g in stops.index],
+                f"{_signed(time.loc[g, 'gap_seconds'])} over {time.loc[g, 'races']} races, Haas spends "
+                f"{'more' if time.loc[g, 'gap_seconds'] > 0 else 'less'}" if g in time.index
+                else "Baseline (Haas)" for g in stops.index],
             "Stops per classified car": [
                 f"{charts.fmt(r.stops_per_car, 'points')} ({r.stops} stops in {r.classified_starts} classified starts)"
                 for r in stops.itertuples()],
         }))
         st.caption("The per-race gap is Haas's total pit-lane time per classified car minus the group's; "
-                   "it swings with each team's number of stops.")
+                   "it swings with each team's number of stops. Haas can be slower per stop yet spend less "
+                   f"time in the lane per race when it stops less often. It covers the {races} races with a "
+                   "classified Haas car.")
