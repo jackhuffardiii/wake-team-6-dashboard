@@ -71,10 +71,17 @@ def _open(page: str, rnd: int | None = None):
     return open_screen(page, rnd)
 
 
+class _Screens(dict):
+    """Each screen in the default view, opened the first time a test asks for it."""
+
+    def __missing__(self, page):
+        self[page] = _open(page)
+        return self[page]
+
+
 @pytest.fixture(scope="module")
 def screens(engine):
-    """Every screen in the default view, opened once for the module."""
-    return {page: _open(page) for page in PAGES}
+    return _Screens()
 
 
 def _slider(app):

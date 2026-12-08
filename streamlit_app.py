@@ -11,7 +11,7 @@ Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
 import pandas as pd
 import streamlit as st
 
-from dashboard import db, metrics
+from dashboard import charts, db, metrics
 from views import placeholders, screen_climbed, screen_points, screen_reliability
 
 st.set_page_config(page_title="Haas 2027 budget", layout="wide")
@@ -29,6 +29,7 @@ pages = [
     st.Page(screen_climbed.screen_climbed, title="4. How teams climbed", url_path="climbed"),
 ]
 page = st.navigation(pages)
+charts.checkered_strip(st.sidebar)
 
 # The "Through round" slider for screens 1 to 3 (spec, Filters). It lives here,
 # not in each screen, so the chosen round stays put while moving between them;
