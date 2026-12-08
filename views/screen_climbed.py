@@ -37,6 +37,7 @@ def load_screen_2(through_round: int) -> dict[str, pd.DataFrame]:
         "q1": metrics.q1_gap_to_fastest(engine, through_round=through_round),
         "grid": metrics.average_qualifying_position(engine, through_round=through_round),
         # 2025 and 2026 so far: 2026 alone has too few starts per slot (spec AC-24's 2025 curve)
+        "teams": metrics.team_average_qualifying_position(engine, through_round=through_round),
         "curve": metrics.expected_points_by_grid(engine, first_year=2025, through_round=through_round),
     }
 
@@ -179,10 +180,11 @@ def screen_speed() -> None:
     with st.expander("Where they start on the grid"):
         positions = pd.DataFrame({"label": [GROUP_NAMES[g] for g in grid.index], "average": grid.values})
         curve = s["curve"].set_index("grid_position")["expected_points"]
-        charts.show(charts.starting_grid(positions, highlight="Haas", best="Top four",
+        charts.show(charts.starting_grid(positions, s["teams"], highlight="Haas", best="Top four",
                                          slot_points={int(k): float(v) for k, v in curve.items()}))
-        st.caption("Average qualifying position, 2026 so far; each group sits in the slot its "
-                   "average rounds to, or the next free slot when two groups tie. Each slot shows "
+        st.caption("Average qualifying position, 2026 so far. Each team takes two slots in the order of its "
+                   "average, in its colors; each group's chip sits at the slot its average rounds to, or "
+                   "the next free slot when two groups tie. Each slot shows "
                    "the average Grand Prix points of every start from it in 2025 and 2026 so far.")
     with st.expander(f"The {NUMBER_WORDS.get(total, total)} climbs, rank by rank"):
         _climbs_table(d, total)

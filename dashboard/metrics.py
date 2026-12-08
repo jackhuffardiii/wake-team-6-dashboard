@@ -458,6 +458,25 @@ def average_qualifying_position(engine: sqlalchemy.Engine, through_round: int | 
     """, {"through_round": through_round})
 
 
+def team_average_qualifying_position(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
+    """Every 2026 team's average qualifying position, best first.
+
+    Columns: `constructor_id`, `name`, `cars` (qualifying rows counted) and
+    `average_position` (mean of `qualifying_result.position_number` over the
+    team's cars, unrounded). Ties are broken by `constructor_id`.
+    """
+    return read_sql(engine, f"""
+        SELECT q."constructor_id", c."name", COUNT(*) AS cars,
+               AVG(q."position_number")::float8 AS average_position
+        FROM "qualifying_result" q
+        JOIN "race" r ON r."id" = q."race_id"
+        JOIN "constructor" c ON c."id" = q."constructor_id"
+        WHERE r."year" = 2026 AND {THROUGH_ROUND} AND q."position_number" IS NOT NULL
+        GROUP BY q."constructor_id", c."name"
+        ORDER BY average_position, q."constructor_id"
+    """, {"through_round": through_round})
+
+
 def q1_gap_to_fastest(engine: sqlalchemy.Engine, through_round: int | None = None) -> pd.DataFrame:
     """Q1 gap to the fastest car, in seconds, for each comparison group.
 

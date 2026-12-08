@@ -211,7 +211,7 @@ change, with this file updated in the same commit.
 | Parts of a gap, some of them negative | Horizontal bars from a zero line: costs right, gains left; the largest cost in Haas red | `charts.split_bar` |
 | How often each item was the answer, across cases | Horizontal bars of counts, largest at the top | `charts.ranked_bar(kind="count")` |
 | Where teams moved from and to, across seasons | One row per climb with an arrow from start position to finish position, labelled with its cause (a slope chart would hide climbs that share a start and finish) | `charts.climb_arrows` |
-| Average positions on the grid | A two-column starting grid, each group in its slot | `charts.starting_grid` |
+| Average positions on the grid | A two-column starting grid of top-down cars under the five starting lights: each 2026 team takes two slots in the order of its average qualifying position, in its livery; each group's chip sits at its slot | `charts.starting_grid` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -251,11 +251,15 @@ the chart with the team before building it, and add a row here.
   membership), a small chip in its livery color sits beside its name
   (`charts.team_chip`; colors in `charts.LIVERY`, our own picks, keyed on
   today's team, so Renault shows Alpine's color). No real logos, ever.
+  The grid's cars are our own drawing in the same livery colors. Ferrari
+  is a deeper red (`#A6051A`) than Haas red, so only Haas reads as Haas.
 - Titillium Web for headlines and numbers.
 - A category keeps the same color on every chart.
 - Color never carries a meaning alone: the headline or a label says it too.
-- Nothing decorative beyond the checkered strip: no 3-D, no background
-  images, gridlines only where reading a value needs them.
+- Nothing decorative beyond the checkered strip and, from Make it yours,
+  the five starting lights over the screen 2 grid (a lamp red, `#FF1E1E`,
+  that never marks data): no 3-D, no background images, gridlines only
+  where reading a value needs them.
 
 ### When there is nothing to show
 
