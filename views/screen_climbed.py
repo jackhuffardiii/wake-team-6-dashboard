@@ -36,6 +36,7 @@ def load_screen_2(through_round: int) -> dict[str, pd.DataFrame]:
     return {
         "q1": metrics.q1_gap_to_fastest(engine, through_round=through_round),
         "grid": metrics.average_qualifying_position(engine, through_round=through_round),
+        "curve": metrics.expected_points_by_grid(engine, through_round=through_round),
     }
 
 
@@ -176,8 +177,11 @@ def screen_speed() -> None:
 
     with st.expander("Where they start on the grid"):
         positions = pd.DataFrame({"label": [GROUP_NAMES[g] for g in grid.index], "average": grid.values})
-        charts.show(charts.starting_grid(positions, highlight="Haas", best="Top four"))
+        curve = s["curve"].set_index("grid_position")["expected_points"]
+        charts.show(charts.starting_grid(positions, highlight="Haas", best="Top four",
+                                         slot_points={int(k): float(v) for k, v in curve.items()}))
         st.caption("Average qualifying position, 2026 so far; each group sits in the slot its "
-                   "average rounds to, or the next free slot when two groups tie.")
+                   "average rounds to, or the next free slot when two groups tie. Each slot shows "
+                   "the average Grand Prix points of every 2026 start from it.")
     with st.expander(f"The {NUMBER_WORDS.get(total, total)} climbs, rank by rank"):
         _climbs_table(d, total)

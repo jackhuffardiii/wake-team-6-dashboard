@@ -213,6 +213,19 @@ def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, st
                  column_config={name: st.column_config.Column(width=w) for name, w in widths.items()})
 
 
+def timing_tower(df: pd.DataFrame, highlight: str = "Haas") -> None:
+    """Exact values someone will look up, styled like the broadcast timing
+    tower: one row per item, the subject's row (first column equal to
+    `highlight`) shaded in dark Haas red. Every row shows, without scrolling.
+    """
+    def styles(row: pd.Series) -> list[str]:
+        shade = f"background-color: {ACCENT_TINT}; color: {TEXT}" if row.iloc[0] == highlight else ""
+        return [shade] * len(row)
+
+    st.dataframe(df.style.apply(styles, axis=1), hide_index=True, width="stretch",
+                 height=35 * (len(df) + 1) + 3)
+
+
 def checkered_strip(where=st) -> None:
     """The thin checkered-flag strip at the top of a screen (or the sidebar)."""
     where.html(
@@ -256,7 +269,8 @@ def climb_arrows(df: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def starting_grid(df: pd.DataFrame, highlight: str, best: str, slots: int = 22) -> go.Figure:
+def starting_grid(df: pd.DataFrame, highlight: str, best: str, slot_points: dict[int, float],
+                  slots: int = 22) -> go.Figure:
     """Average positions on the grid: a two-column starting grid, each group
     in its slot (design.md, "Choosing a chart").
 
@@ -264,7 +278,8 @@ def starting_grid(df: pd.DataFrame, highlight: str, best: str, slots: int = 22) 
     sits in the slot its average rounds to, or the next free one when two
     round to the same slot; it is its own trace, named by its label, with its
     unrounded average in `customdata`. Odd slots on the left, a little ahead,
-    as on a real grid.
+    as on a real grid. Every slot is labelled with `slot_points`, the points
+    a start from it is worth (a dash for a slot nobody started from).
     """
     def spot(slot: int) -> tuple[float, float]:
         return (slot - 1) % 2, (slot - 1) // 2 + (0.4 if slot % 2 == 0 else 0)
@@ -274,7 +289,8 @@ def starting_grid(df: pd.DataFrame, highlight: str, best: str, slots: int = 22) 
         x, y = spot(slot)
         fig.add_shape(type="rect", x0=x - 0.45, x1=x + 0.45, y0=y - 0.35, y1=y + 0.35,
                       line={"color": PANEL, "width": 2}, layer="below")
-        fig.add_annotation(x=x - 0.42, y=y, text=f"P{slot}", showarrow=False, xanchor="left",
+        worth = f"{slot_points[slot]:.2f} pts" if slot in slot_points else "—"
+        fig.add_annotation(x=x - 0.42, y=y, text=f"P{slot} · {worth}", showarrow=False, xanchor="left",
                            font={"color": TEXT_DIM, "size": 12})
     taken = set()
     for row in df.sort_values("average").itertuples():
