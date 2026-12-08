@@ -113,20 +113,17 @@ def _climb_filter(climbs: pd.DataFrame) -> pd.DataFrame:
 
 def _climbs_table(d: dict[str, pd.DataFrame], total: int) -> None:
     shown = _climb_filter(d["climbs"])
-    title = ""  # the expander already names the full table
-    if len(shown) < total:
+    note = ("Season rank at the start and end of each climb (1 = best). Middle year: what "
+            "improved first in the two-season climbs. Shaded: the cause that changed most. "
+            "Dark red row: Haas.")
+    if len(shown) == total:  # the expander already names the full table
+        st.caption(note)
+    else:
         one = shown.iloc[0]
         moved = _climb_rows(d["changes"], one["team_id"], one["from_year"]).set_index("measure")
         most = " and ".join(MEASURE_NAMES[m] for m in CAUSES if moved.loc[m, "changed_most"])
         label = _climb_label(one["climb"], one["from_year"], one["to_year"])
-        title = f"{label}: {most} changed most" if most else f"{label}: no cause improved"
-    note = ("Season rank at the start and end of each climb (1 = best). Middle year: what "
-            "improved first in the two-season climbs. Shaded: the cause that changed most. "
-            "Dark red row: Haas.")
-    if title:
-        charts.headline(title, note)
-    else:
-        st.caption(note)
+        charts.headline(f"{label}: {most} changed most" if most else f"{label}: no cause improved", note)
     view = {**d, "climbs": shown}
     is_haas = (shown["team_id"] == HAAS[0]) & (shown["from_year"] == HAAS[1])
     charts.highlight_table(_table(view), rows=[i for i, haas_row in enumerate(is_haas) if haas_row],

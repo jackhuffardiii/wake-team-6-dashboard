@@ -21,7 +21,6 @@ GROUP_NAMES = {"haas": "Haas", "close_rivals": "Close rivals",
                "midfield": "Midfield", "top_four": "Top four"}
 PART_NAMES = {"starting_position_cost": "Starting position",
               "race_pace_cost": "Race pace and everything else"}
-SHORT_PARTS = {"Race pace and everything else": "Race pace"}  # for headlines
 CAUSE_PARTS = {"breakdowns": "Breakdowns", "crashes": "Crashes", "no_reason": "No reason given"}
 MEASURE_NAMES = {"q1_gap": "Q1 gap", "finishing_rate": "Finishing rate",
                  "mechanical_rate": "Mechanical failure rate", "pit_stops": "Pit stops"}
@@ -134,7 +133,7 @@ def screen_points() -> None:
 
     # The gap to the close rivals in four parts, and the pit lane in seconds
     largest = close_parts["cost"].max()
-    favor = [SHORT_PARTS.get(p, p) for p in close_parts.loc[close_parts["cost"] < 0, "part"]]
+    favor = ["Race pace" if p.startswith("Race pace") else p for p in close_parts.loc[close_parts["cost"] < 0, "part"]]
     if gap >= 0 and len(favor) == 1:
         parts_takeaway = f"{favor[0]} is the one part that runs in Haas's favor"
     elif gap >= 0 and favor:

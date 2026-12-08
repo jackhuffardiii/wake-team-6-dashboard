@@ -111,7 +111,7 @@ def screen_reliability() -> None:
             "Incident rate": [_with_count(r.incident_rate, r.incidents, r.entries) for r in rates.itertuples()],
         }))
         least = lost.idxmin() == "haas"
-        far_back = min(slot_value, key=slot_value.get) == "haas" and lost["haas"] > 0
+        far_back = lowest and lost["haas"] > 0
         charts.headline(("Failures cost Haas less than any other group"
                          + (", because it starts so far back" if far_back else "")
                          if least else f"Failures cost Haas {charts.fmt(lost['haas'], 'points')} points per entry"),
