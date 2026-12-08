@@ -36,7 +36,8 @@ def load_screen_2(through_round: int) -> dict[str, pd.DataFrame]:
     return {
         "q1": metrics.q1_gap_to_fastest(engine, through_round=through_round),
         "grid": metrics.average_qualifying_position(engine, through_round=through_round),
-        "curve": metrics.expected_points_by_grid(engine, through_round=through_round),
+        # 2025 and 2026 so far: 2026 alone has too few starts per slot (spec AC-24's 2025 curve)
+        "curve": metrics.expected_points_by_grid(engine, first_year=2025, through_round=through_round),
     }
 
 
@@ -182,6 +183,6 @@ def screen_speed() -> None:
                                          slot_points={int(k): float(v) for k, v in curve.items()}))
         st.caption("Average qualifying position, 2026 so far; each group sits in the slot its "
                    "average rounds to, or the next free slot when two groups tie. Each slot shows "
-                   "the average Grand Prix points of every 2026 start from it.")
+                   "the average Grand Prix points of every start from it in 2025 and 2026 so far.")
     with st.expander(f"The {NUMBER_WORDS.get(total, total)} climbs, rank by rank"):
         _climbs_table(d, total)
