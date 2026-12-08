@@ -1,0 +1,183 @@
+"""Issue #24: screen 2, "Reliability" (design.md, screen 2; spec AC-8 to AC-10).
+
+Each test opens the real app on screen 2 in Streamlit's test harness, as a
+viewer would, and reads what is on screen. Acceptance tests check the figures
+spec.md gives. Reconciliation tests check the figures on screen against the
+raw 2026 result rows, flagged and grouped in pandas (`_entries` from
+test_reliability.py), not against the functions the screen calls.
+
+What the tests expect the screen to look like (design.md, screen 2):
+  * a headline stating Haas's failure rate, the close rivals' and Haas's
+    points lost per entry;
+  * three tiles: mechanical failures, points lost per entry, incidents, each
+    against the close rivals;
+  * ranked bars of points lost per entry, four groups, labelled an estimate;
+  * percent bars of the mechanical failure rate, four groups, each label
+    carrying its count, like "Haas (3 of 24)";
+  * a table with a "Group" column and an "Incident rate" column written like
+    "4.2% (1 of 24)".
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+from streamlit.proto.Metric_pb2 import Metric as MetricProto
+from streamlit.testing.v1 import AppTest
+from streamlit.util import calc_hash
+
+from conftest import scalar
+from test_reliability import _entries
+from test_screen_points import _bars, _block_with, _figures, _table, _tile, _unpack
+
+ROOT = Path(__file__).resolve().parent.parent
+NAMES = {"haas": "Haas", "close_rivals": "Close rivals", "midfield": "Midfield", "top_four": "Top four"}
+
+MECHANICAL = {"Haas": (3, 24), "Close rivals": (7, 72), "Midfield": (28, 144), "Top four": (9, 96)}
+INCIDENTS = {"Haas": (1, 24), "Close rivals": (1, 72), "Midfield": (5, 144), "Top four": (5, 96)}
+POINTS_LOST = {"Haas": 0.07, "Close rivals": 0.19, "Midfield": 0.15, "Top four": 0.92}
+
+
+@pytest.fixture(scope="module")
+def screen(engine):
+    """Screen 2 as a viewer first sees it (default view, through round 12)."""
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=180)
+    app._page_hash = calc_hash("reliability")
+    app.run()
+    assert not app.exception, [e.value for e in app.exception]
+    return app
+
+
+def _labelled_bars(app) -> list[dict]:
+    """Every bar chart on screen as {full label: value}, counts kept in the label."""
+    return [dict(zip(map(str, fig.data[0].y), map(float, _unpack(fig.data[0].x))))
+            for fig in _figures(app)]
+
+
+def _failure_bars(app) -> dict:
+    """The percent bars of mechanical failure rate: {group: (label, value)}."""
+    for chart in _labelled_bars(app):
+        by_group = {re.sub(r"\s*\(.*\)\s*$", "", label): (label, v) for label, v in chart.items()}
+        if set(by_group) == set(MECHANICAL) and all(0 <= v <= 1 for _, v in by_group.values()) \
+                and f"{by_group['Haas'][1]:.1%}" == "12.5%":
+            return by_group
+    pytest.fail(f"no percent bar chart of mechanical failure rate on screen; charts: {_labelled_bars(app)}")
+
+
+def _points_lost_bars(app) -> dict:
+    for fig in _figures(app):
+        bars = _bars(fig)
+        if set(bars) == set(POINTS_LOST) and f"{bars['Top four']:.2f}" == "0.92":
+            return bars
+    pytest.fail(f"no bar chart of points lost per entry on screen; charts: {[_bars(f) for f in _figures(app)]}")
+
+
+def _independent(engine):
+    """Rates and points lost per entry by group, from the raw rows."""
+    rows = _entries(engine)
+    g = rows.groupby("g")
+    return {
+        NAMES[k]: {"entries": len(v), "mechanical": int(v["mechanical"].sum()),
+                   "incidents": int(v["incident"].sum()), "lost": v["lost"].sum() / len(v)}
+        for k, v in g if k in NAMES
+    }
+
+
+# ---- AC-8: mechanical failure rate and incident rate, each with its count ---
+
+def test_ac8_mechanical_failure_rate_bars_with_counts(screen):
+    bars = _failure_bars(screen)
+    for group, (n, of) in MECHANICAL.items():
+        label, value = bars[group]
+        assert f"{value:.1%}" == f"{n / of:.1%}", (group, value)
+        assert f"({n} of {of})" in label, f"the {group} bar should carry its count; label is {label!r}"
+
+
+def test_ac8_incident_rate_table_with_counts(screen):
+    table = _table(screen, "Incident rate").set_index("Group")
+    for group, (n, of) in INCIDENTS.items():
+        assert table.loc[group, "Incident rate"] == f"{n / of:.1%} ({n} of {of})"
+
+
+def test_ac8_mechanical_failure_bars_reconcile_to_raw_rows(screen, engine):
+    bars, raw = _failure_bars(screen), _independent(engine)
+    for group, (label, value) in bars.items():
+        r = raw[group]
+        assert abs(value - r["mechanical"] / r["entries"]) < 1e-9
+        assert f"({r['mechanical']} of {r['entries']})" in label
+
+
+def test_ac8_incident_table_reconciles_to_raw_rows(screen, engine):
+    table, raw = _table(screen, "Incident rate").set_index("Group"), _independent(engine)
+    for group, r in raw.items():
+        n, of = r["incidents"], r["entries"]
+        assert table.loc[group, "Incident rate"] == f"{n / of:.1%} ({n} of {of})"
+
+
+# ---- AC-9: McLaren's two round 2 non-starters count as failures --------------
+
+def test_ac9_mclaren_round_2_non_starters_counted_on_screen(screen, engine):
+    """The two McLaren DNS rows with reason Electrical are in the top four's
+    9 of 96; without them the screen would show 7 of 94."""
+    dns = scalar(engine, """
+        SELECT COUNT(*) FROM "race_result" rr JOIN "race" r ON r."id" = rr."race_id"
+        WHERE r."year" = 2026 AND r."round" = 2 AND rr."constructor_id" = 'mclaren'
+          AND rr."position_text" = 'DNS' AND rr."reason_retired" = 'Electrical'""")
+    assert dns == 2
+    label, _ = _failure_bars(screen)["Top four"]
+    assert "(9 of 96)" in label, label
+
+
+# ---- AC-10: points lost per entry, labelled an estimate ----------------------
+
+def test_ac10_points_lost_per_entry_ranked_bars(screen):
+    bars = _points_lost_bars(screen)
+    assert {g: f"{v:.2f}" for g, v in bars.items()} == {g: f"{v:.2f}" for g, v in POINTS_LOST.items()}
+    assert list(bars) in (sorted(bars, key=bars.get), sorted(bars, key=bars.get, reverse=True)), (
+        f"the bars should be ranked by size; order on screen is {list(bars)}")
+
+
+def test_ac10_points_lost_is_labelled_an_estimate(screen):
+    assert _block_with(screen, "estimate"), "screen 2 should say points lost is an estimate"
+    assert _block_with(screen, "estimate", "grid"), (
+        "the estimate note should say it comes from expected points for the grid slot")
+
+
+def test_ac10_points_lost_bars_reconcile_to_raw_rows(screen, engine):
+    bars, raw = _points_lost_bars(screen), _independent(engine)
+    for group, r in raw.items():
+        assert abs(bars[group] - r["lost"]) < 1e-9, (group, bars[group], r["lost"])
+
+
+# ---- Headline and tiles (design.md, screen 2) --------------------------------
+
+def test_design_headline_states_the_takeaway_with_its_numbers(screen):
+    sentences = [str(s.value) for s in screen.subheader]
+    assert any("12.5%" in s and "9.7%" in s and "0.07" in s for s in sentences), (
+        f"a headline should state 12.5% against the close rivals' 9.7% and 0.07 points per entry; found {sentences}")
+
+
+def test_design_three_tiles_against_the_close_rivals(screen):
+    assert len(screen.metric) == 3
+    mech, lost, inc = (_tile(screen, t) for t in ["mechanical", "points lost", "incident"])
+    assert mech.value == "12.5%" and "2.8%" in mech.delta and "close" in mech.delta.lower()
+    assert lost.value == "0.07" and "0.12" in lost.delta and "close" in lost.delta.lower()
+    assert inc.value == "4.2%" and "2.8%" in inc.delta and "close" in inc.delta.lower()
+
+
+def test_design_tiles_reconcile_to_raw_rows(screen, engine):
+    raw = _independent(engine)
+    haas, close = raw["Haas"], raw["Close rivals"]
+    assert _tile(screen, "mechanical").value == f"{haas['mechanical'] / haas['entries']:.1%}"
+    assert _tile(screen, "points lost").value == f"{haas['lost']:.2f}"
+    assert _tile(screen, "incident").value == f"{haas['incidents'] / haas['entries']:.1%}"
+    gap = haas["lost"] - close["lost"]
+    assert f"{abs(gap):.2f}" in _tile(screen, "points lost").delta
+
+
+def test_design_tile_colors_red_where_haas_is_worse_green_where_better(screen):
+    """Haas fails more often and has more incidents (red); its failures cost
+    fewer points per entry than the close rivals' (green)."""
+    assert _tile(screen, "mechanical").proto.color == MetricProto.RED
+    assert _tile(screen, "incident").proto.color == MetricProto.RED
+    assert _tile(screen, "points lost").proto.color == MetricProto.GREEN
