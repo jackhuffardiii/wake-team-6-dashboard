@@ -1,11 +1,12 @@
-"""Issue #28: the climb dropdown on screen 4 (spec AC-17 and AC-19).
+"""Issue #28, moved in #46: the climb dropdown, now one click down on screen 2
+(spec AC-17 and AC-19); the move was approved by Jack Huffard on 7 December 2026.
 
-Each test loads the real app on screen 4, picks from the sidebar dropdown the
-way a viewer would, and reads the table. Reconciliation tests check what is
+Each test loads the real app on screen 2, picks from the dropdown the way a
+viewer would, and reads the table. Reconciliation tests check what is
 shown against the rebuild from raw `race_data` rows and standings.
 
-What the tests expect (design.md, screen 4):
-  * a sidebar dropdown labelled "Climb", opening on "All climbs";
+What the tests expect (design.md, screen 2):
+  * a dropdown labelled "Climb", one click down, opening on "All climbs";
   * one other option per climb, naming the team and then the season it started
     from ("Haas 2017-18" and "Haas 2017 to 2018" both count);
   * the same climbs table as the default view, holding only the chosen climb.
@@ -14,9 +15,8 @@ What the tests expect (design.md, screen 4):
 import re
 
 import pytest
-from streamlit.testing.v1 import AppTest
-from streamlit.util import calc_hash
 
+from conftest import open_screen
 from test_climb_ranks import MEASURES, WINDOWS, _independent_rank
 from test_screen_climbed import (COLUMNS, _causes_named, _independent_changed_most,
                                  _numbers, _rows)
@@ -28,16 +28,12 @@ HAAS = ("Haas", 2017, 2018)
 
 @pytest.fixture
 def app(engine):
-    """Screen 4 as a viewer first sees it."""
-    app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=180)
-    app._page_hash = calc_hash("climbed")
-    app.run()
-    assert not app.exception, [e.value for e in app.exception]
-    return app
+    """Screen 2 (One-lap speed) as a viewer first sees it."""
+    return open_screen("speed")
 
 
 def _dropdown(app):
-    boxes = [b for b in app.sidebar.selectbox if b.label == "Climb"]
+    boxes = [b for b in app.selectbox if b.label == "Climb"]
     assert len(boxes) == 1, "screen 4 has no 'Climb' dropdown in the sidebar"
     return boxes[0]
 

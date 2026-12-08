@@ -1,21 +1,24 @@
-"""Issue #24: screen 2, "Reliability" (design.md, screen 2; spec AC-8 to AC-10, AC-27).
+"""Issue #24, moved in #46: screen 4, "Reliability" (design.md, screen 4; spec AC-8 to AC-10, AC-27).
 
-Each test opens the real app on screen 2 in Streamlit's test harness, as a
-viewer would, and reads what is on screen. Acceptance tests check the figures
-spec.md gives. Reconciliation tests check the figures on screen against the
-raw 2026 result rows, flagged and grouped in pandas (`_entries` from
-test_reliability.py), not against the functions the screen calls.
+Each test opens the real app on the Reliability screen in Streamlit's test
+harness, as a viewer would, and reads what is on screen. Acceptance tests
+check the figures spec.md gives. Reconciliation tests check the figures on
+screen against the raw 2026 result rows, flagged and grouped in pandas
+(`_entries` from test_reliability.py), not against the functions the screen
+calls. The headline, tiles and AC-27 layout changed in the answer-first
+restructure (#46), approved by Jack Huffard on 7 December 2026.
 
-What the tests expect the screen to look like (design.md, screen 2):
-  * a headline stating Haas's failure rate, the close rivals' and Haas's
-    points lost per entry;
-  * three tiles: mechanical failures, points lost per entry, incidents, each
-    against the close rivals;
-  * ranked bars of points lost per entry, four groups, labelled an estimate;
+What the tests expect the screen to look like (design.md, screen 4):
+  * a headline stating Haas's failure rate, the close rivals', and that
+    breakdowns are only 0.07 of the 1.18 gap;
+  * three tiles: mechanical failures, grid slot worth and the breakdowns part
+    of the gap, the first two against the close rivals;
   * percent bars of the mechanical failure rate, four groups, each label
-    carrying its count, like "Haas (3 of 24)";
-  * a table with a "Group" column and an "Incident rate" column written like
-    "4.2% (1 of 24)".
+    carrying its count, like "Haas (3 of 24)", with the grid-slot value bars
+    in the column beside them;
+  * one click down: ranked bars of points lost per entry, labelled an
+    estimate, and a table with a "Group" column and an "Incident rate"
+    column written like "4.2% (1 of 24)".
 """
 
 import json
@@ -25,12 +28,10 @@ from pathlib import Path
 import plotly.io as pio
 
 import pytest
-from streamlit.proto.Metric_pb2 import Metric as MetricProto
-from streamlit.testing.v1 import AppTest
-from streamlit.util import calc_hash
 
-from conftest import scalar
+from conftest import open_screen, scalar
 from test_points_gap import _independent_split
+from test_finishing_split import _independent as _independent_finishing
 from test_reliability import _entries
 from test_screen_points import _bars, _block_with, _figures, _table, _tile, _unpack
 
@@ -44,12 +45,8 @@ POINTS_LOST = {"Haas": 0.07, "Close rivals": 0.19, "Midfield": 0.15, "Top four":
 
 @pytest.fixture(scope="module")
 def screen(engine):
-    """Screen 2 as a viewer first sees it (default view, through round 12)."""
-    app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=180)
-    app._page_hash = calc_hash("reliability")
-    app.run()
-    assert not app.exception, [e.value for e in app.exception]
-    return app
+    """Screen 4 (Reliability) as a viewer first sees it (default view, through round 12)."""
+    return open_screen("reliability")
 
 
 def _labelled_bars(app) -> list[dict]:
@@ -153,43 +150,43 @@ def test_ac10_points_lost_bars_reconcile_to_raw_rows(screen, engine):
         assert abs(bars[group] - r["lost"]) < 1e-9, (group, bars[group], r["lost"])
 
 
-# ---- Headline and tiles (design.md, screen 2) --------------------------------
+# ---- Headline and tiles (design.md, screen 4; changed in #46, approved by Jack Huffard) ----
 
 def test_design_headline_states_the_takeaway_with_its_numbers(screen):
     sentences = [str(s.value) for s in screen.subheader]
-    assert any("12.5%" in s and "9.7%" in s and "0.07" in s for s in sentences), (
-        f"a headline should state 12.5% against the close rivals' 9.7% and 0.07 points per entry; found {sentences}")
+    assert any("12.5%" in s and "9.7%" in s and "0.07" in s and "1.18" in s for s in sentences), (
+        "a headline should state 12.5% against the close rivals' 9.7%, and that breakdowns "
+        f"are only 0.07 of the 1.18 gap; found {sentences}")
 
 
 def test_design_three_tiles_against_the_close_rivals(screen):
     assert len(screen.metric) == 3
-    mech, lost, inc = (_tile(screen, t) for t in ["mechanical", "points lost", "incident"])
+    mech, slot, part = (_tile(screen, t) for t in ["mechanical", "grid slot", "breakdowns"])
     assert mech.value == "12.5%" and "2.8%" in mech.delta and "close" in mech.delta.lower()
-    assert lost.value == "0.07" and "0.12" in lost.delta and "close" in lost.delta.lower()
-    assert inc.value == "4.2%" and "2.8%" in inc.delta and "close" in inc.delta.lower()
+    assert slot.value == "0.85" and "1.41" in slot.delta and "close" in slot.delta.lower()
+    assert part.value == "0.07" and "1.18" in part.delta
 
 
 def test_design_tiles_reconcile_to_raw_rows(screen, engine):
-    raw = _independent(engine)
-    haas, close = raw["Haas"], raw["Close rivals"]
+    raw, split = _independent(engine), _independent_split(engine)[0]
+    haas = raw["Haas"]
     assert _tile(screen, "mechanical").value == f"{haas['mechanical'] / haas['entries']:.1%}"
-    assert _tile(screen, "points lost").value == f"{haas['lost']:.2f}"
-    assert _tile(screen, "incident").value == f"{haas['incidents'] / haas['entries']:.1%}"
-    gap = haas["lost"] - close["lost"]
-    assert f"{abs(gap):.2f}" in _tile(screen, "points lost").delta
+    close = split["close_rivals"]
+    assert _tile(screen, "grid slot").value == f"{close['haas_expected']:.2f}"
+    assert f"{abs(close['haas_expected'] - close['group_expected']):.2f}" in _tile(screen, "grid slot").delta
+    breakdowns = _independent_finishing(engine, 12)[("close_rivals", "breakdowns")]
+    assert _tile(screen, "breakdowns").value == f"{breakdowns:.2f}"
 
 
-def test_design_tile_colors_red_where_haas_is_worse_green_where_better(screen):
-    """Haas fails more often and has more incidents (red); its failures cost
-    fewer points per entry than the close rivals' (green)."""
-    assert _tile(screen, "mechanical").proto.color == MetricProto.RED
-    assert _tile(screen, "incident").proto.color == MetricProto.RED
-    assert _tile(screen, "points lost").proto.color == MetricProto.GREEN
+def test_design_every_tile_has_a_comparison(screen):
+    """Red no longer marks a loss (design.md, F1 theme), so delta colors are not checked."""
+    for tile in screen.metric:
+        assert tile.delta, f"tile {tile.label!r} has no comparison"
 
 
 # ---- AC-27: why Haas loses few points to failures ----------------------------
-# Each group's mean expected points from its grid slots sits beside the points
-# lost, and one sentence gives Haas's failure rate at the close rivals' slots.
+# Each group's mean expected points from its grid slots sits beside the
+# mechanical failure rate (AC-27 as rewritten in #46), and one sentence gives Haas's failure rate at the close rivals' slots.
 
 GRID_SLOT_VALUE = {"Haas": 0.85, "Close rivals": 2.26, "Midfield": 1.37, "Top four": 10.96}
 
@@ -214,15 +211,15 @@ def test_ac27_grid_slot_value_bars(screen):
     assert {g: f"{v:.2f}" for g, v in bars.items()} == {g: f"{v:.2f}" for g, v in GRID_SLOT_VALUE.items()}
 
 
-def test_ac27_grid_slot_value_sits_beside_points_lost(screen):
+def test_ac27_grid_slot_value_sits_beside_failure_rate(screen):
     """The two charts are in neighbouring columns of one row."""
     cols = list(screen.columns)
     for left, right in zip(cols, cols[1:]):
         lc, rc = _column_charts(left), _column_charts(right)
-        if any(set(b) == set(POINTS_LOST) and f"{b['Top four']:.2f}" == "0.92" for b in lc) \
+        if any(set(b) == set(MECHANICAL) and f"{b['Haas']:.1%}" == "12.5%" for b in lc) \
                 and any(_is_grid_slot_chart(b) for b in rc):
             return
-    pytest.fail("the grid-slot value chart should sit in the column beside the points lost chart")
+    pytest.fail("the grid-slot value chart should sit in the column beside the mechanical failure rate chart")
 
 
 def test_ac27_states_haas_failure_cost_at_close_rivals_slots(screen):

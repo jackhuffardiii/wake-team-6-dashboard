@@ -1,14 +1,16 @@
-"""Issue #26: screen 4, "How teams climbed", in its default view (All climbs).
+"""Issue #26, moved in #46: the climbs, now on screen 2, "One-lap speed", in
+its default view (All climbs). The climbs table sits one click down there;
+the move was approved by Jack Huffard on 7 December 2026.
 
-Each test loads the real app on screen 4 and reads what is on screen.
+Each test loads the real app on screen 2 and reads what is on screen.
 Acceptance tests check the values spec.md and design.md give. Reconciliation
 tests check the screen against the independent rebuilds of Issues #21 and #22:
 raw standings and `race_data` rows, worked out in plain Python and pandas,
 never through the functions the screen calls.
 
-What the tests expect the screen to look like (design.md, screen 4):
-  * a headline saying Q1 gap changed most in 8 of 12 climbs;
-  * three tiles: "Climbs found", "Q1 gap led", "Haas 2017-18 Q1 rank";
+What the tests expect the screen to look like (design.md, screen 2):
+  * a headline saying Q1 speed changed most in 8 of 12 climbs;
+  * a "Q1 gap led" tile;
   * one count bar chart labelled "Q1 gap", "Finishing rate", "Pit stops" and
     "Mechanical failure rate";
   * one table, a row per climb, with the columns "Team", "Seasons"
@@ -22,10 +24,8 @@ import re
 
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
-from streamlit.util import calc_hash
 
-from conftest import scalar
+from conftest import open_screen, scalar
 from test_climb_ranks import CAUSES, MEASURES, WINDOWS, _independent_best, _independent_rank
 from test_climbs import _independent_climbs
 from test_screen_points import (ROOT, _app_files, _bars, _block_with, _calls, _figures,
@@ -41,14 +41,8 @@ COLUMNS = {"q1_gap": "Q1 gap", "avg_finish": "Avg finish", "finishing_rate": "Fi
 
 @pytest.fixture(scope="module")
 def screen(engine):
-    """Screen 4 as a viewer first sees it."""
-    app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=180)
-    app._page_hash = calc_hash("climbed")  # the page's url_path in streamlit_app.py
-    app.run()
-    assert not app.exception, [e.value for e in app.exception]
-    shown = [str(t.value) for t in app.title] + [m.label for m in app.metric]
-    assert "Points per start" not in shown, "this loaded screen 1, not screen 4"
-    return app
+    """Screen 2 (One-lap speed) as a viewer first sees it."""
+    return open_screen("speed")
 
 
 def _rows(app) -> dict:
@@ -101,43 +95,19 @@ def _count_bar(app) -> dict:
 
 def test_ac18_headline_states_q1_gap_changed_most_in_8_of_12(screen):
     headlines = [str(s.value) for s in screen.subheader]
-    assert any("8 of 12" in h and "q1 gap" in h.lower() for h in headlines), (
+    assert any("8 of 12" in h and "q1" in h.lower() for h in headlines), (
         f"no headline says the Q1 gap improved most in 8 of 12 climbs; found {headlines}")
 
 
-def test_ac15_three_tiles(screen):
-    found = _tile(screen, "climbs found")
+def test_ac15_q1_gap_led_tile(screen):
     led = _tile(screen, "q1 gap led")
-    haas = _tile(screen, "haas")
-    assert len(screen.metric) == 3
-    assert found.value == "12" and "2006" in found.delta
-    assert led.value == "8 of 12"
-    assert "3" in led.delta and "finishing" in led.delta.lower()
-    assert "9th" in haas.value and "4th" in haas.value
-    assert _numbers(haas.delta) == (8, 5)
-
-
-def test_ac15_climbs_found_tile_reconciles_to_standings_rebuild(screen, engine):
-    assert _tile(screen, "climbs found").value == str(len(_independent_climbs(engine)))
+    assert led.value == "8 of 12" and "2006" in led.delta
 
 
 def test_ac18_q1_gap_led_tile_reconciles_to_race_data_rebuild(screen, engine):
     counts = _independent_counts(engine)
     tile = _tile(screen, "q1 gap led")
     assert tile.value == f"{counts['Q1 gap']} of {len(_independent_climbs(engine))}"
-    assert _numbers(tile.delta) == (counts["Finishing rate"],)
-
-
-def test_ac18_haas_tile_reconciles_to_race_data_and_standings(screen, engine):
-    tile = _tile(screen, "haas")
-    ranks = tuple(_independent_rank(engine, "Haas", year, 2017, "q1_gap") for year in (2017, 2018))
-    positions = tuple(int(scalar(engine, """
-        SELECT "position_number" FROM "season_constructor_standing"
-        WHERE "constructor_id" = 'haas' AND "year" = :year""", {"year": year}))
-        for year in (2017, 2018))
-    # "Q1 rank 9th to 4th": drop the 1 of "Q1" before reading the ranks
-    assert _numbers(tile.value.replace("Q1", "")) == ranks
-    assert _numbers(tile.delta) == positions
 
 
 # --- Count of climbs by the cause that changed most --------------------------

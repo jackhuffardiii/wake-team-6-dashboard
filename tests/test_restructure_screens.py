@@ -37,9 +37,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import Expander
-from streamlit.util import calc_hash
 
-from conftest import scalar
+from conftest import open_screen, scalar
 from test_climb_ranks import MEASURES, WINDOWS, _independent_best, _independent_rank
 from test_finishing_split import _independent as _independent_finishing
 from test_group_speed_pace_finishing import _by_group, _gap_rows
@@ -68,35 +67,8 @@ TURNAROUNDS = {
 }
 
 
-def _app_recording_page():
-    """Runs streamlit_app.py and notes which page st.navigation chose."""
-    import runpy
-    import streamlit as st
-
-    real = getattr(st.navigation, "_real", st.navigation)
-
-    def record(pages, *args, **kwargs):
-        chosen = real(pages, *args, **kwargs)
-        st.session_state["_url_path"] = chosen.url_path or "points"  # the default page has no address
-        return chosen
-
-    record._real = real
-    st.navigation = record
-    runpy.run_path("streamlit_app.py", run_name="__main__")
-
-
-def _open(page: str, rnd: int | None = None) -> AppTest:
-    """The app on `page`; fails if the harness fell back to another page."""
-    app = AppTest.from_function(_app_recording_page, default_timeout=180)
-    app._page_hash = calc_hash(page)
-    app.run()
-    assert not app.exception, [e.value for e in app.exception]
-    loaded = app.session_state["_url_path"] if "_url_path" in app.session_state else None
-    assert loaded == page, f"asked for screen {page!r}, the app showed {loaded!r}"
-    if rnd is not None:
-        _slider(app).set_value(rnd).run()
-        assert not app.exception, [e.value for e in app.exception]
-    return app
+def _open(page: str, rnd: int | None = None):
+    return open_screen(page, rnd)
 
 
 @pytest.fixture(scope="module")
@@ -176,7 +148,10 @@ def test_navigation_reaches_five_screens_in_points_order(engine):
             return real(pages, *args, **kwargs)
 
         st.navigation = record
-        runpy.run_path("streamlit_app.py", run_name="__main__")
+        try:
+            runpy.run_path("streamlit_app.py", run_name="__main__")
+        finally:
+            st.navigation = real
 
     app = AppTest.from_function(page, default_timeout=180).run()
     pages = app.session_state["_pages"] if "_pages" in app.session_state else []
