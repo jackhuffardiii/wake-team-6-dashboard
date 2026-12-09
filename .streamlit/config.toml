@@ -1,11 +1,11 @@
-# The dashboard's theme: a dark F1 timing screen (design.md, "Color and type").
+# The dashboard's theme: the team's F1 livery, carbon black, Haas red, bright white (design.md, "Color and type").
 # primaryColor matches ACCENT (Haas red) in dashboard/charts.py, and the other
 # colors match BACKGROUND, PANEL and TEXT there; change them together, and
 # the rule in design.md with them.
 [theme]
 base = "dark"
 primaryColor = "#E6002D"
-backgroundColor = "#15151E"
-secondaryBackgroundColor = "#1F1F2B"
-textColor = "#F0F0F3"
-font = "Titillium Web:https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap"
+backgroundColor = "#07070A"
+secondaryBackgroundColor = "#131317"
+textColor = "#FFFFFF"
+font = "Titillium Web:https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,600;1,700;1,900&display=swap"

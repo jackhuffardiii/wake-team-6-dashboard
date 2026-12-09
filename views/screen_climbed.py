@@ -20,8 +20,9 @@ MEASURE_NAMES = {"q1_gap": "Q1 gap", "avg_finish": "Average finishing position",
 # Short column headings, so the table fits a 1440 px screen.
 COLUMN_NAMES = {"q1_gap": "Q1 gap", "avg_finish": "Avg finish", "finishing_rate": "Finish rate",
                 "mechanical_rate": "Failures", "pit_stops": "Pit stops"}
-# Pixel widths that add up to what a 1440 px screen shows beside the sidebar.
-COLUMN_WIDTHS = {"Team": 112, "Seasons": 100, "Position": 82, "Q1 gap": 62, "Avg finish": 80,
+# Pixel widths. Team fits the longest name ("Racing Point to Aston Martin") and is
+# pinned, so it stays in view when a narrower screen scrolls the table sideways.
+COLUMN_WIDTHS = {"Team": 200, "Seasons": 100, "Position": 82, "Q1 gap": 62, "Avg finish": 80,
                  "Finish rate": 84, "Failures": 68, "Pit stops": 72, "Changed most": 176,
                  "Middle year": 214}
 CAUSES = [m for m in MEASURE_NAMES if m != "avg_finish"]
@@ -128,7 +129,7 @@ def _climbs_table(d: dict[str, pd.DataFrame], total: int) -> None:
     view = {**d, "climbs": shown}
     is_haas = (shown["team_id"] == HAAS[0]) & (shown["from_year"] == HAAS[1])
     charts.highlight_table(_table(view), rows=[i for i, haas_row in enumerate(is_haas) if haas_row],
-                           cells=_shaded_cells(view), widths=COLUMN_WIDTHS)
+                           cells=_shaded_cells(view), widths=COLUMN_WIDTHS, pinned=("Team",))
 
 
 def _grid_sections(teams: pd.DataFrame, groups: pd.DataFrame) -> list[tuple[str, int]]:

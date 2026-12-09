@@ -22,23 +22,24 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-# A dark F1 timing screen (design.md, "Color and type"). Haas is always Haas
-# red, the accent; the other groups are gray; purple marks the best group,
-# like a fastest sector. Red no longer marks a loss. Red and purple fill
-# bars, arrows and chips only: every label is drawn in TEXT or TEXT_DIM, so
-# text keeps a contrast of at least 4.5 to 1 on BACKGROUND. These match
-# .streamlit/config.toml.
+# The team's livery (design.md, "Color and type"; Make it yours): a carbon-
+# black car with Haas red and bright white. Haas is always Haas red, the
+# accent; the other groups are gray; purple marks the best group, like a
+# fastest sector. Red no longer marks a loss. Red and purple fill bars,
+# arrows and chips only: every label is drawn in TEXT or TEXT_DIM, so text
+# keeps a contrast of at least 4.5 to 1 on BACKGROUND and PANEL
+# (tests/test_livery.py checks it). These match .streamlit/config.toml.
 ACCENT = "#E6002D"  # Haas red
-NEUTRAL = "#7C7C8A"
+NEUTRAL = "#73737F"
 PURPLE = "#C77DFF"
-ACCENT_TINT = "#5C1A26"  # a dark Haas red, for Haas's row in a table
-CELL_TINT = "#3A3A4A"  # a lighter panel gray, for picking out single table cells
+ACCENT_TINT = "#5A0716"  # a dark Haas red, for Haas's row in a table
+CELL_TINT = "#2C2C33"  # a lighter carbon gray, for picking out single table cells
 YELLOW = "#FFD12E"  # a slower sector on the F1 timing screen: Haas slower that race (red marks Haas, never a loss)
 LAMP = "#FF1E1E"  # the starting lights: decoration only, never data (design.md, Make it yours)
-BACKGROUND = "#15151E"
-PANEL = "#1F1F2B"
-TEXT = "#F0F0F3"
-TEXT_DIM = "#9A9AA6"
+BACKGROUND = "#07070A"  # carbon black
+PANEL = "#131317"  # a carbon panel
+TEXT = "#FFFFFF"  # bright white
+TEXT_DIM = "#A7A7B2"
 FONT = "Titillium Web, sans-serif"
 
 # Livery chips: our own picks from each team's 2026 colors (spec Q9), keyed
@@ -381,12 +382,13 @@ def narrow_margins() -> None:
 
 
 def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, str]],
-                    widths: dict[str, int]) -> None:
+                    widths: dict[str, int], pinned: tuple[str, ...] = ()) -> None:
     """A table of exact values with some of it picked out.
 
     rows (positions) are the subject's own: filled with dark Haas red, which
     keeps the text above 4.5 to 1. cells (row position, column) are shaded
     in a lighter gray, also inside a filled row. widths are in pixels. Every row shows, without scrolling.
+    pinned columns stay on the left while a table wider than the screen scrolls sideways.
     """
     def styles(data: pd.DataFrame) -> pd.DataFrame:
         out = pd.DataFrame("", index=data.index, columns=data.columns)
@@ -398,7 +400,8 @@ def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, st
 
     st.dataframe(df.style.apply(styles, axis=None), hide_index=True, width="stretch",
                  height=35 * (len(df) + 1) + 3,
-                 column_config={name: st.column_config.Column(width=w) for name, w in widths.items()})
+                 column_config={name: st.column_config.Column(width=w, pinned=name in pinned)
+                                for name, w in widths.items()})
 
 
 def timing_tower(df: pd.DataFrame, highlight: str = "Haas") -> None:
@@ -415,11 +418,61 @@ def timing_tower(df: pd.DataFrame, highlight: str = "Haas") -> None:
 
 
 def checkered_strip(where=st) -> None:
-    """The thin checkered-flag strip at the top of a screen (or the sidebar)."""
+    """The livery band at the top of a screen (or the sidebar): a Haas red
+    flash cut on the diagonal, two white pinstripes, then the checkered flag
+    (design.md, Make it yours). Decoration only, never data."""
+    flag = f"repeating-conic-gradient({TEXT} 0 25%, {BACKGROUND} 0 50%) 0 0/7px 7px"
     where.html(
-        f'<div style="height:12px;margin:0 0 0.5rem 0;'
-        f'background:repeating-conic-gradient({TEXT} 0 25%, {BACKGROUND} 0 50%) 0 0/12px 12px"></div>'
+        '<div style="display:flex;align-items:stretch;gap:5px;height:14px;margin:0 0 0.6rem 0">'
+        f'<div style="flex:0 0 58%;background:linear-gradient(90deg,{ACCENT_TINT},{ACCENT} 35%);'
+        'clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)"></div>'
+        f'<div style="flex:0 0 5px;margin-left:-12px;background:{TEXT};transform:skewX(-45deg)"></div>'
+        f'<div style="flex:0 0 3px;background:{TEXT};opacity:0.55;transform:skewX(-45deg)"></div>'
+        f'<div style="flex:1;margin-left:6px;background:{flag};opacity:0.9;'
+        '-webkit-mask-image:linear-gradient(90deg,transparent,#000 35%);mask-image:linear-gradient(90deg,transparent,#000 35%)"></div>'
+        '</div>'
     )
+
+
+def livery() -> None:
+    """The team's livery across every screen (design.md, Make it yours): a
+    carbon-black page with a faint carbon weave, white headlines set in heavy
+    italic with a red flash before them, number tiles as carbon panels with a
+    red top edge and a cut corner, a black sidebar edged in red, and red
+    parallelogram buttons. Text stays TEXT or TEXT_DIM; red only fills."""
+    weave = ("repeating-linear-gradient(45deg,rgba(255,255,255,0.018) 0 2px,transparent 2px 6px),"
+             "repeating-linear-gradient(-45deg,rgba(255,255,255,0.018) 0 2px,transparent 2px 6px)")
+    cut = "polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)"
+    st.html(f"""<style>
+[data-testid="stApp"]{{background:radial-gradient(1200px 420px at 100% 0,rgba(230,0,45,0.10),transparent 70%),{weave},{BACKGROUND}}}
+[data-testid="stHeader"]{{background:transparent}}
+[data-testid="stSidebar"]{{background:#000;border-right:2px solid {ACCENT}}}
+[data-testid="stSidebarNav"] a{{border-radius:0;border-left:3px solid transparent}}
+[data-testid="stSidebarNav"] a[aria-current="page"]{{border-left-color:{ACCENT};background:{PANEL}}}
+[data-testid="stSidebarNav"] a span{{letter-spacing:0.04em}}
+h1,h2,h3{{font-family:{FONT};font-style:italic;font-weight:900 !important;color:{TEXT} !important;letter-spacing:0.01em}}
+.stMain h2,.stMain h3{{position:relative;padding-left:1.15rem !important}}
+.stMain h2::before,.stMain h3::before{{content:"";position:absolute;left:0;top:0.25em;bottom:0.25em;width:0.45rem;
+  background:linear-gradient({ACCENT},{ACCENT}) left/60% 100% no-repeat,linear-gradient({TEXT},{TEXT}) right/18% 100% no-repeat;
+  transform:skewX(-18deg)}}
+[data-testid="stCaptionContainer"]{{color:{TEXT_DIM} !important;letter-spacing:0.02em}}
+[data-testid="stMetric"]{{background:linear-gradient(160deg,{PANEL},{BACKGROUND});border:1px solid {CELL_TINT};
+  border-top:3px solid {ACCENT};padding:0.7rem 1rem 0.6rem;clip-path:{cut}}}
+[data-testid="stMetricLabel"] p{{text-transform:uppercase;letter-spacing:0.14em;font-size:0.74rem !important;
+  font-weight:700;color:{TEXT_DIM} !important}}
+[data-testid="stMetricValue"]{{font-family:{FONT};font-style:italic;font-weight:900;color:{TEXT}}}
+.stButton button,.stPageLink a{{border-radius:0 !important;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  text-transform:uppercase;letter-spacing:0.05em;font-weight:700;white-space:nowrap}}
+.stButton button[kind="secondary"]{{background:{PANEL};border:1px solid {TEXT_DIM}}}
+.stButton button[kind="primary"]{{background:{ACCENT};border:none;color:{TEXT}}}
+.stPageLink a{{background:{PANEL};border-bottom:2px solid {ACCENT}}}
+[data-testid="stExpander"] details{{border-radius:0;border:1px solid {CELL_TINT};border-left:3px solid {TEXT};background:{PANEL}}}
+[data-testid="stExpander"] summary p{{text-transform:uppercase;letter-spacing:0.08em;font-weight:700}}
+[data-testid="stDataFrame"]{{border-top:2px solid {ACCENT}}}
+[data-testid="stAlert"]{{border-radius:0;border-left:3px solid {ACCENT}}}
+::-webkit-scrollbar{{width:8px;height:8px}}::-webkit-scrollbar-track{{background:#000}}
+::-webkit-scrollbar-thumb{{background:{CELL_TINT}}}::-webkit-scrollbar-thumb:hover{{background:{ACCENT}}}
+</style>""")
 
 
 def climb_arrows(df: pd.DataFrame) -> go.Figure:
@@ -463,7 +516,7 @@ def climb_arrows(df: pd.DataFrame) -> go.Figure:
 def _car(color: str) -> str:
     """A top-down F1 car, nose up, as an SVG data URI: front wing, nose,
     sidepods, halo, rear wing and four wheels. Our own drawing, no team's."""
-    wheel, dark = "#0B0B10", BACKGROUND
+    wheel, dark = "#000000", BACKGROUND
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 100">'
         f'<g fill="{wheel}" stroke="{TEXT_DIM}" stroke-width="0.6">'
@@ -484,7 +537,7 @@ def _lights() -> str:
     """The five starting lights, lit, as an SVG data URI (decoration; design.md, Make it yours)."""
     lamps = "".join(f'<circle cx="{20 + 40 * i}" cy="20" r="12" fill="{LAMP}"/>' for i in range(5))
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40">'
-           f'<rect x="1" y="2" width="198" height="36" rx="8" fill="#0B0B10" stroke="{TEXT_DIM}"/>{lamps}</svg>')
+           f'<rect x="1" y="2" width="198" height="36" rx="8" fill="#000000" stroke="{TEXT_DIM}"/>{lamps}</svg>')
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
@@ -573,6 +626,8 @@ def _house(fig: go.Figure, height: int) -> go.Figure:
         paper_bgcolor="rgba(0,0,0,0)",
         font={"color": TEXT, "size": 14, "family": FONT},
         showlegend=False,
+        # hover boxes in the livery: carbon black, edged in Haas red, white text
+        hoverlabel={"bgcolor": "#000000", "bordercolor": ACCENT, "font": {"color": TEXT, "family": FONT}},
     )
     return fig
 
@@ -594,12 +649,21 @@ def cover_compact() -> None:
     row = '[data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]'
     col = row + ' > [data-testid="stColumn"]'
     st.html("<style>.block-container{padding-top:2.2rem !important;padding-bottom:0.5rem !important}"
-            '[data-testid="stMetricValue"]{font-size:1.9rem !important}'
+            '[data-testid="stMetricValue"]{font-size:1.55rem !important}'
+            # the livery tiles, tighter on the cover so the four data tiles share
+            # one row beside the sidebar at 1366 px, and labels and notes stay whole
+            '[data-testid="stMetric"]{padding:0.45rem 0.5rem 0.4rem !important}'
+            '[data-testid="stMetricLabel"] p{letter-spacing:0.04em !important}'
+            '[data-testid="stMetricDelta"]{font-size:0.75rem !important}'
+            # a long label or note wraps to a second line instead of ending in "..."
+            '[data-testid="stMetricLabel"] *,[data-testid="stMetricDelta"] *'
+            '{white-space:normal !important;overflow:visible !important;text-overflow:clip !important}'
+            f".st-key-cover_numbers > {col} [data-testid=\"stHorizontalBlock\"]{{column-gap:0.6rem !important}}"
             f".st-key-cover_buttons {row}, .st-key-cover_numbers {row}, .st-key-cover_links {row}"
             "{flex-wrap:wrap !important;row-gap:0.4rem}"
             f".st-key-cover_buttons > {col}{{min-width:min(12rem,100%) !important}}"
             f".st-key-cover_numbers > {col}{{min-width:min(24rem,100%) !important}}"
-            f".st-key-cover_numbers > {col} {col}{{min-width:min(6.5rem,100%) !important}}"
+            f".st-key-cover_numbers > {col} {col}{{min-width:min(6rem,100%) !important}}"
             f".st-key-cover_links > {col}{{min-width:min(7.5rem,100%) !important}}"
             f".st-key-cover_links > {col}:nth-child(1){{min-width:min(11rem,100%) !important}}"
             f".st-key-cover_links > {col}:nth-child(2){{min-width:min(10rem,100%) !important}}"
@@ -618,13 +682,17 @@ def cover_hero(kicker: str, title: str, lede: str) -> None:
         f'border-radius:2px;background:linear-gradient(90deg,transparent,{ACCENT});opacity:{0.9 - 0.18 * i}"></div>'
         for i in range(4))
     st.html(f"""
-<div class="cover-hero"><div style="display:flex;align-items:stretch;gap:1rem;overflow:hidden;padding:1.5rem 2.2rem;border-radius:16px;
-            background:linear-gradient(115deg,{PANEL} 0%,{BACKGROUND} 80%);border:1px solid {CELL_TINT};
-            border-left:8px solid {ACCENT};font-family:{FONT}">
+<div class="cover-hero"><div style="display:flex;align-items:stretch;gap:1rem;overflow:hidden;padding:1.5rem 2.2rem 1.5rem 2.8rem;
+            position:relative;clip-path:polygon(0 0,calc(100% - 34px) 0,100% 34px,100% 100%,0 100%);
+            background:linear-gradient(115deg,{PANEL} 0%,#000 75%);border:1px solid {CELL_TINT};
+            border-top:3px solid {ACCENT};font-family:{FONT}">
+  <div style="position:absolute;left:0;top:0;bottom:0;width:10px;background:{ACCENT}"></div>
+  <div style="position:absolute;left:14px;top:0;bottom:0;width:3px;background:{TEXT}"></div>
   <div class="cover-hero-text" style="flex:0 0 62%">
     <img src="{_lights()}" alt="" style="width:120px;display:block;margin-bottom:0.9rem">
-    <div style="font-size:0.78rem;letter-spacing:0.2em;text-transform:uppercase;color:{TEXT_DIM};font-weight:600">{kicker}</div>
-    <div class="cover-hero-title" style="font-size:2.6rem;font-weight:700;line-height:1.05;color:{TEXT};margin:0.5rem 0 0.7rem">{title}</div>
+    <div style="font-size:0.78rem;letter-spacing:0.22em;text-transform:uppercase;color:{TEXT_DIM};font-weight:700">{kicker}</div>
+    <div class="cover-hero-title" style="font-size:2.6rem;font-weight:900;font-style:italic;text-transform:uppercase;
+         letter-spacing:0.01em;line-height:1.02;color:{TEXT};margin:0.5rem 0 0.7rem">{title}</div>
     <div style="font-size:1.02rem;line-height:1.5;color:{TEXT_DIM}">{lede}</div>
   </div>
   <div class="cover-hero-car" style="flex:1;position:relative;min-height:160px">
@@ -638,6 +706,6 @@ def cover_hero(kicker: str, title: str, lede: str) -> None:
 def cover_label(text: str) -> None:
     """A small section label on the cover, with a red rule before it."""
     st.html(f'<div style="display:flex;align-items:center;gap:0.7rem;margin:0.6rem 0 0;font-family:{FONT}">'
-            f'<span style="width:28px;height:4px;border-radius:2px;background:{ACCENT}"></span>'
+            f'<span style="width:28px;height:6px;background:{ACCENT};transform:skewX(-30deg)"></span>'
             f'<span style="font-size:0.8rem;letter-spacing:0.18em;text-transform:uppercase;color:{TEXT};'
             f'font-weight:700">{text}</span></div>')
