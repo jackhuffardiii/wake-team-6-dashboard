@@ -34,11 +34,11 @@ def test_ac10_screen4_prints_every_group_points_lost(screen):
     assert table["Points lost per entry"].to_dict() == LOST
 
 
-def test_ac37_corner_headline_on_a_tie(engine):
-    # Round 1: Haas and the close rivals both lose 0.00 points per entry.
-    headline = _corner_headline(open_screen("reliability", rnd=1))
-    assert "costs the same" in headline, headline
-    assert "costs more" not in headline, headline
+def test_ac37_no_corner_headline_below_round_5(engine):
+    # Round 1: Haas and the close rivals both lose 0.00 points per entry, a tie the corner headline used
+    # to word. AC-33 now replaces points lost with a note below round 5, so the headline is gone.
+    app = open_screen("reliability", rnd=1)
+    assert not [s.value for s in app.subheader if s.value.startswith("Haas sits in the")]
 
 
 def test_ac38_screen4_chart_heading_states_a_figure(screen):

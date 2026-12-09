@@ -59,11 +59,12 @@ def test_no_headline_states_a_negative_number(engine, page, rnd):
 
 
 def test_starting_position_tile_says_largest_part_only_when_it_is(engine):
-    """At round 1 starting position is the largest part by size (-1.60), though it points the other way.
+    """Changed in #60: parts are compared by absolute size, not signed value.
 
-    Changed in #60: parts are compared by absolute size, not signed value (the
-    old assertion expected finishing to be largest by signed value)."""
-    tile = _tile(open_screen("points", 1), "starting position cost")
+    Changed again for AC-33: at round 1 the tile is replaced by a note, so the
+    check moves to round 5, where starting position is the largest part."""
+    assert "starting position cost" not in [m.label.lower() for m in open_screen("points", 1).metric]
+    tile = _tile(open_screen("points", 5), "starting position cost")
     assert tile.delta.lower() == "largest part", tile.delta
 
 

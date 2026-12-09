@@ -241,6 +241,11 @@ def points_per_start(engine: sqlalchemy.Engine, through_round: int | None = None
     """, {"first_year": 2026, "through_round": through_round})
 
 
+# The 2026 grid-slot curve needs this many rounds of results; below it each slot has too few
+# starts (with one race, expected points equal the points actually scored) - spec AC-33.
+CURVE_MIN_ROUNDS = 5
+
+
 def expected_points_by_grid(engine: sqlalchemy.Engine, first_year: int = 2026, through_round: int | None = None) -> pd.DataFrame:
     """Expected points by grid slot: the grid-slot curve.
 

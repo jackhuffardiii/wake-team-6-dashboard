@@ -166,17 +166,24 @@ def screen_speed() -> None:
 
     st.title("Qualifying speed")
     worth = s["worth"].iloc[0]
+    early = through_round < metrics.CURVE_MIN_ROUNDS
     takeaway = (f"Haas is {charts.fmt(abs(q1['haas'] - q1['close_rivals']), 'seconds')} a lap "
                 f"{'slower than' if q1['haas'] >= q1['close_rivals'] else 'quicker than'} its close rivals in Q1")
     note = f"2026 qualifying, through round {through_round}."
     if worth["gap_seconds"] > 0:
-        takeaway += (f"; closing that gap is worth {charts.fmt(worth['places'], 'points')} grid places "
-                     f"and {charts.fmt(worth['points'], 'points')} points per start")
+        takeaway += f"; closing that gap is worth {charts.fmt(worth['places'], 'points')} grid places"
         note += (" Worth: the gap taken off each Haas Q1 lap, every race re-ranked with the other cars' "
-                 "times unchanged, and the old and new slots read off the 2026 grid-slot curve "
-                 f"(screen 1's), averaged over {int(worth['car_races'])} Haas cars.")
+                 "times unchanged")
+        if early:  # the points part reads the 2026 grid-slot curve, which needs five rounds (AC-33)
+            note += f", averaged over {int(worth['car_races'])} Haas cars."
+        else:
+            takeaway += f" and {charts.fmt(worth['points'], 'points')} points per start"
+            note += (", and the old and new slots read off the 2026 grid-slot curve "
+                     f"(screen 1's), averaged over {int(worth['car_races'])} Haas cars.")
     charts.headline(takeaway, note + f" Climbs from 7th or lower to 5th or higher, "
                     f"{d['climbs']['from_year'].min()} to 2025.")
+    if early:
+        charts.curve_note(through_round)
     charts.kpi_row([
         {"label": "Q1 gap", "value": q1["haas"], "kind": "seconds",
          "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
