@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard import charts, db, metrics
-from views import (screen_climbed, screen_pit_lane, screen_points, screen_race_pace,
+from views import (screen_climbed, screen_cover, screen_pit_lane, screen_points, screen_race_pace,
                    screen_reliability)
 
 st.set_page_config(page_title="Haas 2027 budget", layout="wide")
@@ -23,15 +23,22 @@ def load_rounds() -> pd.DataFrame:
     return metrics.rounds_with_results(db.get_engine())
 
 
+cover = st.Page(screen_cover.screen_cover, title="Home", url_path="cover", default=True)  # #31
 pages = [
-    st.Page(screen_points.screen_points, title="1. Where the points go", url_path="points", default=True),
+    cover,
+    st.Page(screen_points.screen_points, title="1. Where the points go", url_path="points"),
     st.Page(screen_climbed.screen_speed, title="2. Qualifying speed", url_path="speed"),
     st.Page(screen_race_pace.screen_race_pace, title="3. Race pace", url_path="race-pace"),
     st.Page(screen_reliability.screen_reliability, title="4. Reliability", url_path="reliability"),
     st.Page(screen_pit_lane.screen_pit_lane, title="5. Pit lane", url_path="pit-lane"),
 ]
+screen_cover.screens = pages[1:]  # the cover's cards link to the five screens
 page = st.navigation(pages)
 charts.checkered_strip(st.sidebar)
+charts.checkered_strip()  # the banner at the top of every screen (design.md, Page)
+if page.title == cover.title:  # the cover needs no filters (design.md, "The cover page")
+    page.run()
+    st.stop()
 
 # The "Through round" slider on every screen (spec, Filters). It lives here,
 # not in each screen, so the chosen round stays put while moving between them;
@@ -45,5 +52,4 @@ chosen = st.sidebar.slider(
 race = rounds.loc[chosen]
 st.sidebar.caption(f"After the {race['grand_prix']}, {pd.Timestamp(race['date']).day} {pd.Timestamp(race['date']):%B %Y}")  # %-d fails on Windows
 
-charts.checkered_strip()  # the banner at the top of every screen (design.md, Page)
 page.run()

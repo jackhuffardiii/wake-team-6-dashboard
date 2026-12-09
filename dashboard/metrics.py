@@ -1018,3 +1018,22 @@ def climb_improved_first(engine: sqlalchemy.Engine) -> pd.DataFrame:
     out = _rank_change(two_season, middle_year, "middle_rank", "improved_first")
     out.insert(len(_CLIMB_KEYS), "middle_year", out["from_year"] + 1)
     return out
+
+
+def database_overview(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """What the gridline database holds, for the cover page (#31).
+
+    One row. Columns: `first_year`, `last_year`, `seasons` (years with race
+    results), `grands_prix` (race weekends with results; the unrun 2026 rounds
+    are left out, known issue 2), `race_results` (one per driver per race) and
+    `pit_stops` (recorded from 1994, known issue 5).
+    """
+    return read_sql(engine, """
+        SELECT min(r."year") AS first_year, max(r."year") AS last_year,
+               count(DISTINCT r."year") AS seasons,
+               count(DISTINCT rr."race_id") AS grands_prix,
+               count(*) AS race_results,
+               (SELECT count(*) FROM "pit_stop") AS pit_stops
+        FROM "race_result" rr
+        JOIN "race" r ON r."id" = rr."race_id"
+    """)

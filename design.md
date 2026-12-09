@@ -34,6 +34,31 @@ Numbers in the drawings are the spec's round 12 figures, for scale only.
 Every screen carries the checkered strip at the top and the "Through round"
 slider in the sidebar.
 
+### Home: the cover page (where the app opens; #31, Make it yours)
+
+One laptop screen (1366 x 768), no scrolling (Simon Malone, 8 December 2026).
+
+```
+SIDEBAR (no slider)         | ┃ ●●●●● starting lights                                   ┃
+Home                        | ┃ HAAS F1 TEAM · 2027 CAR BUDGET · BAN 6020, TEAM 6       ┃
+1. Where the points go ...  | ┃ Where should Haas spend      ═══ ═══   [Haas car, red, ┃
+                            | ┃ its 2027 car budget?           ═══       at speed]     ┃
+                            | ┃ lede: Elena, the board on 3 September                   ┃
+                            | [Start with the answer] (red)  [Read Elena's brief] (popup)
+                            |
+                            | ━ THE ANSWER, THROUGH ROUND 12   ━ THE DATA: GRIDLINE, EVERY F1 RACE
+                            | [Gap to rivals][Grid position ][Pit stop]  [Seasons][Grands Prix][Race results][Pit stops]
+                            | [1.18         ][1.41          ][+1.50 s ]  [77     ][1,161      ][27,555      ][22,472   ]
+                            |
+                            | ━ FIVE SCREENS, ONE QUESTION EACH
+                            | → 1. Where the points go  → 2. Qualifying speed  → 3. Race pace ...
+```
+
+The brief is word for word, one click away in a popup. The cover's numbers
+are the latest round's (no slider). The three answer tiles match screens 1
+and 5; the database tiles reconcile to independent SQL (tests/test_cover.py).
+Drawn by `charts.cover_compact`, `cover_hero`, `cover_label` and `kpi_row`.
+
 ### Screen 1. Where the points go
 
 ```
@@ -243,7 +268,8 @@ change, with this file updated in the same commit.
 - Filters sit in the sidebar and apply to the whole screen. Their defaults
   show the most recent complete period.
 - The cover page, where the app opens, is the exception to the rules above:
-  it shows the database's name and the stakeholder brief, word for word, and
+  it shows the database's name and the stakeholder brief, word for word (one
+  click away, in a popup, so the cover fits one screen), and
   needs no takeaway, headline numbers, or filters. How it looks is the
   team's, from Make it yours.
 

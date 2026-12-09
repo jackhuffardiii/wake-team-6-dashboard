@@ -152,7 +152,7 @@ def test_navigation_reaches_five_screens_in_points_order(engine):
 
         def record(pages, *args, **kwargs):
             flat = [p for v in pages.values() for p in v] if isinstance(pages, dict) else list(pages)
-            st.session_state["_pages"] = [(p.title, p.url_path or "points") for p in flat]
+            st.session_state["_pages"] = [(p.title, p.url_path or "cover") for p in flat]
             return real(pages, *args, **kwargs)
 
         st.navigation = record
@@ -163,8 +163,9 @@ def test_navigation_reaches_five_screens_in_points_order(engine):
 
     app = AppTest.from_function(page, default_timeout=180).run()
     pages = app.session_state["_pages"] if "_pages" in app.session_state else []
-    assert [p for _, p in pages] == PAGES, f"screens and addresses found: {pages}"
-    for (title, _), wanted in zip(pages, TITLES):
+    # The cover opens the app (#31, Make it yours), then the five screens in order.
+    assert [p for _, p in pages] == ["cover"] + PAGES, f"screens and addresses found: {pages}"
+    for (title, _), wanted in zip(pages[1:], TITLES):
         assert wanted in title.lower(), f"screen {title!r} should be about {wanted!r}"
 
 
