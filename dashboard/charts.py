@@ -573,8 +573,27 @@ def _house(fig: go.Figure, height: int) -> go.Figure:
 def cover_compact() -> None:
     """Less empty space above the cover, so it fits one laptop screen with no scrolling.
     The style goes when the viewer moves to another screen."""
+    # In a narrow window each row wraps onto more lines instead of cutting text
+    # off: a column never shrinks below the width its words need (the rows are
+    # the keyed containers in views/screen_cover.py). At laptop width every
+    # column is wider than its minimum, so nothing moves.
+    row = '[data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]'
+    col = row + ' > [data-testid="stColumn"]'
     st.html("<style>.block-container{padding-top:2.2rem !important;padding-bottom:0.5rem !important}"
-            '[data-testid="stMetricValue"]{font-size:1.9rem !important}</style>')
+            '[data-testid="stMetricValue"]{font-size:1.9rem !important}'
+            f".st-key-cover_buttons {row}, .st-key-cover_numbers {row}, .st-key-cover_links {row}"
+            "{flex-wrap:wrap !important;row-gap:0.4rem}"
+            f".st-key-cover_buttons > {col}{{min-width:min(12rem,100%) !important}}"
+            f".st-key-cover_numbers > {col}{{min-width:min(24rem,100%) !important}}"
+            f".st-key-cover_numbers > {col} {col}{{min-width:min(6.5rem,100%) !important}}"
+            f".st-key-cover_links > {col}{{min-width:min(7.5rem,100%) !important}}"
+            f".st-key-cover_links > {col}:nth-child(1){{min-width:min(11rem,100%) !important}}"
+            f".st-key-cover_links > {col}:nth-child(2){{min-width:min(10rem,100%) !important}}"
+            # the title panel: below 720px wide the car steps aside and the title gets the room
+            ".cover-hero{container-type:inline-size}"
+            "@container (max-width: 720px){.cover-hero-text{flex:1 1 100% !important}"
+            ".cover-hero-car{display:none !important}.cover-hero-title{font-size:2.1rem !important}}"
+            "</style>")
 
 
 def cover_hero(kicker: str, title: str, lede: str) -> None:
@@ -585,21 +604,21 @@ def cover_hero(kicker: str, title: str, lede: str) -> None:
         f'border-radius:2px;background:linear-gradient(90deg,transparent,{ACCENT});opacity:{0.9 - 0.18 * i}"></div>'
         for i in range(4))
     st.html(f"""
-<div style="display:flex;align-items:stretch;gap:1rem;overflow:hidden;padding:1.5rem 2.2rem;border-radius:16px;
+<div class="cover-hero"><div style="display:flex;align-items:stretch;gap:1rem;overflow:hidden;padding:1.5rem 2.2rem;border-radius:16px;
             background:linear-gradient(115deg,{PANEL} 0%,{BACKGROUND} 80%);border:1px solid {CELL_TINT};
             border-left:8px solid {ACCENT};font-family:{FONT}">
-  <div style="flex:0 0 62%">
+  <div class="cover-hero-text" style="flex:0 0 62%">
     <img src="{_lights()}" alt="" style="width:120px;display:block;margin-bottom:0.9rem">
     <div style="font-size:0.78rem;letter-spacing:0.2em;text-transform:uppercase;color:{TEXT_DIM};font-weight:600">{kicker}</div>
-    <div style="font-size:2.6rem;font-weight:700;line-height:1.05;color:{TEXT};margin:0.5rem 0 0.7rem">{title}</div>
+    <div class="cover-hero-title" style="font-size:2.6rem;font-weight:700;line-height:1.05;color:{TEXT};margin:0.5rem 0 0.7rem">{title}</div>
     <div style="font-size:1.02rem;line-height:1.5;color:{TEXT_DIM}">{lede}</div>
   </div>
-  <div style="flex:1;position:relative;min-height:160px">
+  <div class="cover-hero-car" style="flex:1;position:relative;min-height:160px">
     {lines}
     <img src="{_car(ACCENT)}" alt="" style="position:absolute;right:14%;top:50%;height:190px;
          transform:translateY(-50%) rotate(90deg)">
   </div>
-</div>""")
+</div></div>""")
 
 
 def cover_label(text: str) -> None:
