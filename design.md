@@ -333,7 +333,8 @@ the chart with the team before building it, and add a row here.
 - Under the headline, one caption: the metric, its period, and its filters,
   as `spec.md` defines them.
 - Labels in plain words, never column names: "Revenue", not
-  `total_revenue`. Sentence case.
+  `total_revenue`. Sentence case. The one exception is tile labels, which
+  the livery (Make it yours) sets in spaced capitals.
 
 ### Numbers
 
@@ -355,7 +356,10 @@ the chart with the team before building it, and add a row here.
   label. On the sector squares, yellow (`#FFD12E`) marks a race where Haas
   was slower, as a yellow sector does on the timing screens (Simon Malone,
   8 December 2026).
-- Haas red and purple fill bars, arrows and chips only. Every label and
+- On charts, Haas red and purple fill bars, arrows and chips only, and Haas
+  red always means Haas. Off the charts, Haas red is the livery's decoration
+  (the livery band, tile top edges, the sidebar edge, headline flashes and
+  buttons) and never carries data. Every label and
   number is drawn in the text or secondary text color, so text keeps a
   contrast of at least 4.5 to 1 (text 20.1, secondary 8.4 on the
   background); fills keep at least 3 to 1 (Haas red 4.2, purple 7.5).
