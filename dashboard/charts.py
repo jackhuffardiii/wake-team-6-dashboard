@@ -561,3 +561,50 @@ def _house(fig: go.Figure, height: int) -> go.Figure:
         showlegend=False,
     )
     return fig
+
+
+# ---------------------------------------------------------------------------
+# The cover page (#31, Make it yours; design.md, "The cover page"). Its look is
+# the team's: the starting lights, a Haas car at speed, and a timing-screen
+# panel for each screen. Red fills the car, the speed lines and the rule only;
+# every word is drawn in TEXT or TEXT_DIM.
+# ---------------------------------------------------------------------------
+
+def cover_compact() -> None:
+    """Less empty space above the cover, so it fits one laptop screen with no scrolling.
+    The style goes when the viewer moves to another screen."""
+    st.html("<style>.block-container{padding-top:2.2rem !important;padding-bottom:0.5rem !important}"
+            '[data-testid="stMetricValue"]{font-size:1.9rem !important}</style>')
+
+
+def cover_hero(kicker: str, title: str, lede: str) -> None:
+    """The cover's opening panel: the question the dashboard answers, in big type,
+    beside a Haas car at speed under the starting lights (decoration, no data)."""
+    lines = "".join(
+        f'<div style="position:absolute;left:{4 + 6 * i}%;top:{34 + 10 * i}%;width:{46 - 8 * i}%;height:3px;'
+        f'border-radius:2px;background:linear-gradient(90deg,transparent,{ACCENT});opacity:{0.9 - 0.18 * i}"></div>'
+        for i in range(4))
+    st.html(f"""
+<div style="display:flex;align-items:stretch;gap:1rem;overflow:hidden;padding:1.5rem 2.2rem;border-radius:16px;
+            background:linear-gradient(115deg,{PANEL} 0%,{BACKGROUND} 80%);border:1px solid {CELL_TINT};
+            border-left:8px solid {ACCENT};font-family:{FONT}">
+  <div style="flex:0 0 62%">
+    <img src="{_lights()}" alt="" style="width:120px;display:block;margin-bottom:0.9rem">
+    <div style="font-size:0.78rem;letter-spacing:0.2em;text-transform:uppercase;color:{TEXT_DIM};font-weight:600">{kicker}</div>
+    <div style="font-size:2.6rem;font-weight:700;line-height:1.05;color:{TEXT};margin:0.5rem 0 0.7rem">{title}</div>
+    <div style="font-size:1.02rem;line-height:1.5;color:{TEXT_DIM}">{lede}</div>
+  </div>
+  <div style="flex:1;position:relative;min-height:160px">
+    {lines}
+    <img src="{_car(ACCENT)}" alt="" style="position:absolute;right:14%;top:50%;height:190px;
+         transform:translateY(-50%) rotate(90deg)">
+  </div>
+</div>""")
+
+
+def cover_label(text: str) -> None:
+    """A small section label on the cover, with a red rule before it."""
+    st.html(f'<div style="display:flex;align-items:center;gap:0.7rem;margin:0.6rem 0 0;font-family:{FONT}">'
+            f'<span style="width:28px;height:4px;border-radius:2px;background:{ACCENT}"></span>'
+            f'<span style="font-size:0.8rem;letter-spacing:0.18em;text-transform:uppercase;color:{TEXT};'
+            f'font-weight:700">{text}</span></div>')

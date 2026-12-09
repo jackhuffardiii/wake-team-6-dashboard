@@ -59,7 +59,7 @@ def _app_recording_page():
 
     def record(pages, *args, **kwargs):
         chosen = real(pages, *args, **kwargs)
-        st.session_state["_url_path"] = chosen.url_path or "points"  # the default page has no address
+        st.session_state["_url_path"] = chosen.url_path or "cover"  # the default page (the cover, #31) has no address
         return chosen
 
     record._real = real
