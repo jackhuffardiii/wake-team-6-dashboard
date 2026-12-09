@@ -23,7 +23,10 @@ def load_rounds() -> pd.DataFrame:
     return metrics.rounds_with_results(db.get_engine())
 
 
-cover = st.Page(screen_cover.screen_cover, title="Home", url_path="cover", default=True)  # #31
+cover = st.Page(screen_cover.screen_cover, title="Home", default=True)  # #31, served at "/"
+# Streamlit serves the default page at "/" and ignores its url_path, so /cover
+# is a second, hidden entry for the same cover (#64, AC-39); the menu is unchanged.
+cover_address = st.Page(screen_cover.screen_cover, title="Home", url_path="cover", visibility="hidden")
 pages = [
     cover,
     st.Page(screen_points.screen_points, title="1. Where the points go", url_path="points"),
@@ -33,11 +36,11 @@ pages = [
     st.Page(screen_pit_lane.screen_pit_lane, title="5. Pit lane", url_path="pit-lane"),
 ]
 screen_cover.screens = pages[1:]  # the cover's cards link to the five screens
-page = st.navigation(pages)
+page = st.navigation(pages + [cover_address])
 charts.livery()  # the team's look on every screen (design.md, Make it yours)
 charts.checkered_strip(st.sidebar)
 charts.checkered_strip()  # the banner at the top of every screen (design.md, Page)
-if page.title == cover.title:  # the cover needs no filters (design.md, "The cover page")
+if page.title == cover.title:  # either entry  # the cover needs no filters (design.md, "The cover page")
     page.run()
     st.stop()
 

@@ -26,6 +26,10 @@ def load_screen_5(through_round: int) -> dict[str, pd.DataFrame]:
     }
 
 
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def _signed(seconds: float) -> str:
     return ("+" if seconds >= 0 else "-") + charts.fmt(abs(seconds), "seconds")
 
@@ -73,8 +77,7 @@ def screen_pit_lane() -> None:
         by_race = d["by_race"]
         close_rows = by_race[by_race["group"] == "close_rivals"]
         slower = int((close_rows["gap_seconds"] > 0).sum())
-        charts.headline(f"Haas was slower than its close rivals in {slower} of {len(close_rows)} "
-                        f"race{'s' if len(close_rows) != 1 else ''}",
+        charts.headline(f"Haas was slower than its close rivals in {slower} of {_plural(len(close_rows), 'race')}",
                         "One square per race, like sector colours on the timing screen: yellow where Haas's "
                         "median stop was slower than the group's, purple where it was faster. Hover for the seconds.")
         # Sector squares instead of a table of 36 signed numbers (#29)
@@ -86,14 +89,14 @@ def screen_pit_lane() -> None:
         charts.timing_tower(pd.DataFrame({
             "Group": [GROUP_NAMES[g] for g in stops.index],
             "Pit-lane time per race gap": [
-                f"{_signed(time.loc[g, 'gap_seconds'])} over {time.loc[g, 'races']} races, Haas spends "
+                f"{_signed(time.loc[g, 'gap_seconds'])} over {_plural(int(time.loc[g, 'races']), 'race')}, Haas spends "
                 f"{'more' if time.loc[g, 'gap_seconds'] > 0 else 'less'}" if g in time.index
                 else "Baseline (Haas)" for g in stops.index],
             "Stops per classified car": [
-                f"{charts.fmt(r.stops_per_car, 'points')} ({r.stops} stops in {r.classified_starts} classified starts)"
+                f"{charts.fmt(r.stops_per_car, 'points')} ({_plural(int(r.stops), 'stop')} in {_plural(int(r.classified_starts), 'classified start')})"
                 for r in stops.itertuples()],
         }))
         st.caption("The per-race gap is Haas's total pit-lane time per classified car minus the group's; "
                    "it swings with each team's number of stops. Haas can be slower per stop yet spend less "
-                   f"time in the lane per race when it stops less often. It covers the {races} races with a "
-                   "classified Haas car.")
+                   f"time in the lane per race when it stops less often. It covers "
+                   f"{'the one race' if races == 1 else 'the ' + str(races) + ' races'} with a classified Haas car.")
