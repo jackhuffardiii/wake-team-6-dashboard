@@ -234,10 +234,11 @@ Through round  [====|] 12   | Haas has the slowest stops of any group, 1.50 s be
                             |
                             | ▸ Race by race, time per race and stops per car
                             |    "Haas was slower than its close rivals in 11 of 12 races":
-                            |    sector squares (sector_squares): one square per race, R1-R12
-                            |    across, rows vs close rivals / vs midfield / vs top four;
-                            |    yellow where Haas was slower, purple where quicker, hover
-                            |    for the seconds; "slower in X of N" at each row's end;
+                            |    sector squares (sector_squares): one square per race, rounds
+                            |    1-12 underneath, rows vs close rivals / vs midfield / vs top
+                            |    four, each row's name and "slower in X of N" above it (so the
+                            |    squares keep the full width on a phone); yellow where Haas was
+                            |    slower, purple where quicker, hover for the seconds;
                             |    timing tower: per-race pit-lane time gap (Haas the baseline,
                             |    "Haas spends more/less"), stops per classified car; note: the
                             |    per-race gap swings with the number of stops, and covers the
@@ -277,6 +278,10 @@ change, with this file updated in the same commit.
 
 ### Choosing a chart
 
+Every chart must read on a phone (375 px) and in a half-screen window (800 px)
+as well as on a laptop: labels sit where the plot keeps its width (under an
+arrow, above a row, on two lines in a corner), never past the edge.
+
 | The question compares | Chart | Helper |
 |---|---|---|
 | Items ranked by size | Horizontal bars, largest at the top | `charts.ranked_bar` |
@@ -289,7 +294,7 @@ change, with this file updated in the same commit.
 | Where teams moved from and to, across seasons | One row per climb with an arrow from start position to finish position, labelled with its cause (a slope chart would hide climbs that share a start and finish) | `charts.climb_arrows` |
 | Average positions on the grid | A two-column starting grid of top-down cars under the five starting lights: each 2026 team takes two slots in the order of its average qualifying position, in its livery; a labelled dotted line marks where the top four's teams end, then the close rivals' and Haas's; no group chips (Jack Huffard, 8 December 2026) | `charts.starting_grid` |
 | Two measures against each other, a few items (screens 3 and 4) | A quadrant chart: one labelled dot per group, Haas red, dashed lines crossing at the close rivals, each corner named in words ("breaks down more, costs less"); no tick below zero when no value is (Simon Malone, 8 December 2026) | `charts.quadrant` |
-| Race-by-race faster or slower (screen 5) | Sector squares: one square per race and comparison, yellow where Haas was slower, purple where quicker, like the sector colours on the timing screens; the seconds on hover, a "slower in X of N" count at each row's end (Simon Malone, 8 December 2026) | `charts.sector_squares` |
+| Race-by-race faster or slower (screen 5) | Sector squares: one square per race and comparison, yellow where Haas was slower, purple where quicker, like the sector colours on the timing screens; the seconds on hover, each row's name and its "slower in X of N" count above the row (Simon Malone, 8 December 2026) | `charts.sector_squares` |
 | Times that differ by little (screen 5) | A stopwatch strip: one dot per group on its own lane, the axis zoomed in on the times rather than starting at zero, quickest on top in purple, Haas red, each dot carrying its time (Simon Malone, 8 December 2026) | `charts.stopwatch` |
 
 Anything else (a distribution, two measures against each other): agree on
