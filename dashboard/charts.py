@@ -372,12 +372,13 @@ def narrow_margins() -> None:
 
 
 def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, str]],
-                    widths: dict[str, int]) -> None:
+                    widths: dict[str, int], pinned: tuple[str, ...] = ()) -> None:
     """A table of exact values with some of it picked out.
 
     rows (positions) are the subject's own: filled with dark Haas red, which
     keeps the text above 4.5 to 1. cells (row position, column) are shaded
     in a lighter gray, also inside a filled row. widths are in pixels. Every row shows, without scrolling.
+    pinned columns stay on the left while a table wider than the screen scrolls sideways.
     """
     def styles(data: pd.DataFrame) -> pd.DataFrame:
         out = pd.DataFrame("", index=data.index, columns=data.columns)
@@ -389,7 +390,8 @@ def highlight_table(df: pd.DataFrame, rows: list[int], cells: list[tuple[int, st
 
     st.dataframe(df.style.apply(styles, axis=None), hide_index=True, width="stretch",
                  height=35 * (len(df) + 1) + 3,
-                 column_config={name: st.column_config.Column(width=w) for name, w in widths.items()})
+                 column_config={name: st.column_config.Column(width=w, pinned=name in pinned)
+                                for name, w in widths.items()})
 
 
 def timing_tower(df: pd.DataFrame, highlight: str = "Haas") -> None:
@@ -633,12 +635,21 @@ def cover_compact() -> None:
     row = '[data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]'
     col = row + ' > [data-testid="stColumn"]'
     st.html("<style>.block-container{padding-top:2.2rem !important;padding-bottom:0.5rem !important}"
-            '[data-testid="stMetricValue"]{font-size:1.9rem !important}'
+            '[data-testid="stMetricValue"]{font-size:1.55rem !important}'
+            # the livery tiles, tighter on the cover so the four data tiles share
+            # one row beside the sidebar at 1366 px, and labels and notes stay whole
+            '[data-testid="stMetric"]{padding:0.45rem 0.5rem 0.4rem !important}'
+            '[data-testid="stMetricLabel"] p{letter-spacing:0.04em !important}'
+            '[data-testid="stMetricDelta"]{font-size:0.75rem !important}'
+            # a long label or note wraps to a second line instead of ending in "..."
+            '[data-testid="stMetricLabel"] *,[data-testid="stMetricDelta"] *'
+            '{white-space:normal !important;overflow:visible !important;text-overflow:clip !important}'
+            f".st-key-cover_numbers > {col} [data-testid=\"stHorizontalBlock\"]{{column-gap:0.6rem !important}}"
             f".st-key-cover_buttons {row}, .st-key-cover_numbers {row}, .st-key-cover_links {row}"
             "{flex-wrap:wrap !important;row-gap:0.4rem}"
             f".st-key-cover_buttons > {col}{{min-width:min(12rem,100%) !important}}"
             f".st-key-cover_numbers > {col}{{min-width:min(24rem,100%) !important}}"
-            f".st-key-cover_numbers > {col} {col}{{min-width:min(6.5rem,100%) !important}}"
+            f".st-key-cover_numbers > {col} {col}{{min-width:min(6rem,100%) !important}}"
             f".st-key-cover_links > {col}{{min-width:min(7.5rem,100%) !important}}"
             f".st-key-cover_links > {col}:nth-child(1){{min-width:min(11rem,100%) !important}}"
             f".st-key-cover_links > {col}:nth-child(2){{min-width:min(10rem,100%) !important}}"
