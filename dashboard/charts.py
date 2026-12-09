@@ -273,8 +273,11 @@ def quadrant(df: pd.DataFrame, label: str, x: str, y: str, x_title: str, y_title
              "bottom_left": (0, 0, "left", "bottom"), "bottom_right": (1, 0, "right", "bottom")}
     for corner, text in corners.items():
         px_, py_, xa, ya = spots[corner]
-        fig.add_annotation(x=px_, y=py_, xref="paper", yref="paper", text=text, showarrow=False,
-                           xanchor=xa, yanchor=ya, font={"color": TEXT_DIM, "size": 12})
+        # Two lines ("Breaks down more,<br>costs less"), so the two corners of
+        # one edge never run into each other in a narrow window or on a phone.
+        fig.add_annotation(x=px_, y=py_, xref="paper", yref="paper", text=text.replace(", ", ",<br>", 1),
+                           showarrow=False, xanchor=xa, yanchor=ya, align="left" if xa == "left" else "right",
+                           font={"color": TEXT_DIM, "size": 12})
     fig.update_xaxes(title=x_title, range=x_range, tickformat=dx, ticksuffix=ux, gridcolor=PANEL,
                      zeroline=False, tickfont={"color": TEXT_DIM}, tickvals=_ticks(x_range, xs))
     fig.update_yaxes(title=y_title, range=y_range, tickformat=dy, ticksuffix=uy, gridcolor=PANEL,
@@ -319,8 +322,8 @@ def sector_squares(df: pd.DataFrame, row: str, col: str, value: str, kind: str =
     """Race by race at a glance, like the sector colours on the F1 timing
     screen: one square per row and race, F1 yellow where Haas was slower
     (the value is above zero), purple where it was faster, gray where there
-    is no value. The value shows on hover; each row ends with its count of
-    slower races.
+    is no value. The value shows on hover; each row's name, with its count
+    of slower races, sits above the row.
     """
     rows = rows or list(dict.fromkeys(df[row]))
     cols = sorted(int(c) for c in df[col].unique())
@@ -329,20 +332,27 @@ def sector_squares(df: pd.DataFrame, row: str, col: str, value: str, kind: str =
     custom = [[float(v) if pd.notna(v) else None for v in r] for r in wide.values]
     d3, unit = _D3[kind], _SUFFIX.get(kind, "")
     fig = go.Figure(go.Heatmap(
-        x=cols, y=rows, z=z, customdata=custom, zmin=-1, zmax=1, showscale=False, xgap=5, ygap=5,
+        x=cols, y=rows, z=z, customdata=custom, zmin=-1, zmax=1, showscale=False, xgap=3,
         colorscale=[[0.0, PURPLE], [0.5, CELL_TINT], [1.0, YELLOW]],
         hovertemplate=f"%{{y}}, round %{{x}}: %{{customdata:+{d3}}}{unit}<extra></extra>",
     ))
+    # Each row's name and its count of slower races sit above the row, not
+    # beside it, so the squares get the full width and the twelve round
+    # numbers stay level and readable in a narrow window or on a phone.
+    pitch, gap = 80, 28  # pixels per row, and the band above each row's squares for its label
     for name, codes in zip(rows, z):
         slower = sum(c == 1 for c in codes)
-        fig.add_annotation(x=cols[-1] + 0.6, y=name, text=f"slower in {slower} of {sum(c != 0 for c in codes)}",
-                           showarrow=False, xanchor="left", font={"color": TEXT_DIM, "size": 13})
-    fig.update_xaxes(tickvals=cols, ticktext=[f"R{c}" for c in cols], side="top", showgrid=False,
-                     zeroline=False, tickfont={"color": TEXT_DIM}, range=[cols[0] - 0.5, cols[-1] + 0.5])
-    fig.update_yaxes(categoryorder="array", categoryarray=rows[::-1], title=None, automargin=True,
+        fig.add_annotation(x=cols[0] - 0.5, y=name, xanchor="left", yanchor="bottom", yshift=(pitch - gap) / 2 + 2,
+                           text=f"{name} · <span style='color:{TEXT_DIM}'>slower in {slower} of {sum(c != 0 for c in codes)}</span>",
+                           showarrow=False, align="left", font={"color": TEXT, "size": 13})
+    fig.update_traces(ygap=gap)
+    fig.update_xaxes(tickvals=cols, ticktext=[str(c) for c in cols], side="bottom", showgrid=False, title=None,
+                     tickangle=0, zeroline=False, tickfont={"color": TEXT_DIM, "size": 11},
+                     range=[cols[0] - 0.5, cols[-1] + 0.5])
+    fig.update_yaxes(categoryorder="array", categoryarray=rows[::-1], title=None, showticklabels=False,
                      showgrid=False, zeroline=False)
-    fig = _house(fig, height=52 * len(rows) + 50)
-    fig.update_layout(margin={"l": 0, "r": 130, "t": 30, "b": 0})
+    fig = _house(fig, height=pitch * len(rows) + 30)
+    fig.update_layout(margin={"l": 0, "r": 0, "t": gap - 4, "b": 22})
     return fig
 
 
@@ -484,18 +494,21 @@ def climb_arrows(df: pd.DataFrame) -> go.Figure:
             marker={"color": color, "size": [9, 16], "symbol": ["circle", "arrow"], "angleref": "previous"},
             hovertemplate=f"{row.label}: {ordinal(row.from_position)} to {ordinal(row.to_position)}<extra></extra>",
         ))
-        fig.add_annotation(x=3.6, y=row.label, text=row.cause, showarrow=False, xanchor="left",
-                           font={"color": TEXT_DIM, "size": 13})
+        # The cause sits under its own arrow, so the chart needs no room for
+        # text past 4th and nothing runs off the edge in a narrow window.
+        fig.add_annotation(x=(row.from_position + row.to_position) / 2, y=row.label, text=row.cause,
+                           showarrow=False, xanchor="center", yanchor="top", yshift=-6,
+                           font={"color": TEXT_DIM, "size": 12})
     low = max(df["from_position"])
     fig.add_trace(go.Scatter(  # the livery chips, at the left of each row
         x=[low + 0.6] * len(df), y=list(df["label"]), name="livery", mode="markers", hoverinfo="skip",
         marker={"symbol": "square", "size": 12, "color": [LIVERY.get(t, NEUTRAL) for t in df["team_id"]]},
     ))
     ticks = list(range(int(low), 3, -1))
-    fig.update_xaxes(range=[low + 0.9, 2.2], tickvals=ticks, ticktext=[ordinal(p) for p in ticks],
+    fig.update_xaxes(range=[low + 0.9, 3.5], tickvals=ticks, ticktext=[ordinal(p) for p in ticks],
                      side="top", showgrid=True, gridcolor=PANEL, zeroline=False, tickfont={"color": TEXT_DIM})
     fig.update_yaxes(categoryorder="array", categoryarray=list(df["label"])[::-1], title=None)
-    fig = _house(fig, height=46 * len(df) + 60)
+    fig = _house(fig, height=58 * len(df) + 60)
     fig.update_layout(margin={"l": 0, "r": 10, "t": 30, "b": 0})
     return fig
 
@@ -565,8 +578,9 @@ def starting_grid(teams: pd.DataFrame, slot_points: dict[int, float],
     for i, (label, last) in enumerate(sections):
         top, bottom = spot(first)[1], spot(last)[1]
         # Between the left column's labels and the right column's cars, and between two rows.
-        fig.add_annotation(x=0.36, y=int((top + bottom) / 2) + 0.34, text="<br>".join(textwrap.wrap(label, 12)), name=f"section {label}",
-                           showarrow=False, xanchor="center", font={"color": TEXT, "size": 16})
+        # x=0.26 keeps the label clear of the right column's slot numbers on a phone.
+        fig.add_annotation(x=0.26, y=int((top + bottom) / 2) + 0.34, text="<br>".join(textwrap.wrap(label, 12)), name=f"section {label}",
+                           showarrow=False, xanchor="center", font={"color": TEXT, "size": 13})
         if i < len(sections) - 1:
             # Cars span 0.4 either side of their slot and their grid box sits
             # 0.48 ahead, so each line runs through the gap between two cars.
@@ -589,7 +603,7 @@ def starting_grid(teams: pd.DataFrame, slot_points: dict[int, float],
         name = team["name"] if team is not None else "No team"
         fig.add_annotation(x=x - 0.22, y=y - 0.16, text=f"{name} · {worth}", name=f"P{slot}",
                            showarrow=False, xanchor="left", font={"color": TEXT_DIM, "size": 12})
-    fig.update_xaxes(visible=False, range=[-0.5, 1.5])
+    fig.update_xaxes(visible=False, range=[-0.62, 1.5])  # room left of the cars for "P11"
     fig.update_yaxes(visible=False, range=[(slots - 1) // 2 + 1, -1.5])
     return _house(fig, height=80 * ((slots + 1) // 2) + 120)
 
