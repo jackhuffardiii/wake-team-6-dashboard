@@ -111,12 +111,18 @@ def screen_points() -> None:
 
     st.title("Where the points go")
 
+    # Before round 5 the 2026 grid-slot curve has too few starts (AC-33): every figure built on it gives way to a note.
+    early = through_round < metrics.CURVE_MIN_ROUNDS
+
     # Headline and the three tiles
     cost, gap = float(close["starting_position_cost"]), float(close["gap"])
     close_parts = _split_parts(close, by_cause.loc["close_rivals"])
     biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
     biggest_size = close_parts.loc[close_parts["cost"].abs().idxmax(), "part"]  # largest whichever way it points
-    if gap < 0:  # early rounds: Haas ahead of its close rivals
+    if early:
+        takeaway = (f"Haas scores {_two_places(abs(gap))} {'more' if gap < 0 else 'fewer'} points per start "
+                    "than its close rivals")
+    elif gap < 0:  # early rounds: Haas ahead of its close rivals
         takeaway = (f"Haas scores {_two_places(-gap)} more points per start than its close rivals; "
                     f"starting position {'costs' if cost > 0 else 'adds'} {_two_places(abs(cost))}")
     else:
@@ -129,7 +135,7 @@ def screen_points() -> None:
         else:
             takeaway = takeaway[0].upper() + takeaway[1:]
     charts.headline(takeaway, "Grand Prix points per start, Haas against the close rivals. " + group_note)
-    charts.kpi_row([
+    tiles = [
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
          "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
         {"label": "Starting position cost", "value": cost, "kind": "points",
@@ -138,32 +144,36 @@ def screen_points() -> None:
         {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
          "delta": standings[ahead_id] - standings["haas"],
          "versus": f"behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "off"},  # no "pts", so it fits a narrow window
-    ])
+    ]
+    charts.kpi_row([t for t in tiles if not (early and t["label"] == "Starting position cost")])
 
     # The gap to the close rivals in four parts, and the pit lane in seconds
-    largest = close_parts["cost"].max()
-    favor = ["Race pace" if p.startswith("Race pace") else p for p in close_parts.loc[close_parts["cost"] < 0, "part"]]
-    if gap >= 0 and len(favor) == 1:
-        parts_takeaway = (f"{favor[0]} is the one part that runs in Haas's favor, by "
-                          f"{_two_places(-close_parts['cost'].min())} points per start")
-    elif gap >= 0 and favor:
-        parts_takeaway = f"{' and '.join(favor)} run in Haas's favor; {biggest.lower()} costs most"
-    elif gap >= 0:
-        parts_takeaway = f"Every part runs against Haas; {biggest.lower()} costs most"
-    elif largest > 0:  # early rounds: Haas ahead overall, but one part still costs it
-        parts_takeaway = (f"Haas leads its close rivals by {_two_places(-gap)} points per start; "
-                          f"{biggest.lower()} still costs it {_two_places(largest)}")
+    if early:
+        charts.curve_note(through_round)
     else:
-        parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start"
-        if largest < 0:  # a part at exactly 0.00 is not "ahead"
-            parts_takeaway += ", ahead on every part"
-    charts.headline(
-        parts_takeaway,
-        "Grand Prix points per start. Each bar starts where the one above ended; a bar running left "
-        "is where Haas is ahead, and the outlined bar is the whole gap. "
-        "Finishing is split by how each non-finish ended. " + group_note,
-    )
-    charts.show(charts.waterfall(close_parts, "part", "cost", "Gap to the close rivals", display=LEVER_NAMES))
+        largest = close_parts["cost"].max()
+        favor = ["Race pace" if p.startswith("Race pace") else p for p in close_parts.loc[close_parts["cost"] < 0, "part"]]
+        if gap >= 0 and len(favor) == 1:
+            parts_takeaway = (f"{favor[0]} is the one part that runs in Haas's favor, by "
+                              f"{_two_places(-close_parts['cost'].min())} points per start")
+        elif gap >= 0 and favor:
+            parts_takeaway = f"{' and '.join(favor)} run in Haas's favor; {biggest.lower()} costs most"
+        elif gap >= 0:
+            parts_takeaway = f"Every part runs against Haas; {biggest.lower()} costs most"
+        elif largest > 0:  # early rounds: Haas ahead overall, but one part still costs it
+            parts_takeaway = (f"Haas leads its close rivals by {_two_places(-gap)} points per start; "
+                              f"{biggest.lower()} still costs it {_two_places(largest)}")
+        else:
+            parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start"
+            if largest < 0:  # a part at exactly 0.00 is not "ahead"
+                parts_takeaway += ", ahead on every part"
+        charts.headline(
+            parts_takeaway,
+            "Grand Prix points per start. Each bar starts where the one above ended; a bar running left "
+            "is where Haas is ahead, and the outlined bar is the whole gap. "
+            "Finishing is split by how each non-finish ended. " + group_note,
+        )
+        charts.show(charts.waterfall(close_parts, "part", "cost", "Gap to the close rivals", display=LEVER_NAMES))
     pit = d["pit"].set_index("group")["gap_seconds"]
     if "close_rivals" in pit.index:
         stop = float(pit["close_rivals"])
@@ -185,21 +195,22 @@ def screen_points() -> None:
 
     # One click down: the midfield, the top four, and the tie-out
     with st.expander("Against the midfield, the top four, and the standings tie-out"):
-        st.markdown(f"**Against the midfield: gap {_two_places(mid['gap'])}**")
-        charts.show(charts.waterfall(_split_parts(mid, by_cause.loc["midfield"]), "part", "cost",
-                                     "Gap to the midfield", display=LEVER_NAMES))
+        if not early:
+            st.markdown(f"**Against the midfield: gap {_two_places(mid['gap'])}**")
+            charts.show(charts.waterfall(_split_parts(mid, by_cause.loc["midfield"]), "part", "cost",
+                                         "Gap to the midfield", display=LEVER_NAMES))
 
-        c25 = d["split_2025"].set_index("group").loc["close_rivals"]
-        c22 = d["split_2022"].set_index("group").loc["close_rivals"]
-        st.caption(
-            "Starting position cost against the close rivals is "
-            f"{_two_places(cost)} on the 2026 grid-slot curve, {_two_places(c25['starting_position_cost'])} "
-            f"on the 2025-26 curve and {_two_places(c22['starting_position_cost'])} on the 2022-26 curve; "
-            f"race pace and everything else is {_two_places(close['race_pace_cost'])}, "
-            f"{_two_places(c25['race_pace_cost'])} and {_two_places(c22['race_pace_cost'])}."
-        )
-        st.caption(f"Top four, for reference: gap {_two_places(top['gap'])} points per start, "
-                   f"of which starting position {_two_places(top['starting_position_cost'])}.")
+            c25 = d["split_2025"].set_index("group").loc["close_rivals"]
+            c22 = d["split_2022"].set_index("group").loc["close_rivals"]
+            st.caption(
+                "Starting position cost against the close rivals is "
+                f"{_two_places(cost)} on the 2026 grid-slot curve, {_two_places(c25['starting_position_cost'])} "
+                f"on the 2025-26 curve and {_two_places(c22['starting_position_cost'])} on the 2022-26 curve; "
+                f"race pace and everything else is {_two_places(close['race_pace_cost'])}, "
+                f"{_two_places(c25['race_pace_cost'])} and {_two_places(c22['race_pace_cost'])}."
+            )
+            st.caption(f"Top four, for reference: gap {_two_places(top['gap'])} points per start, "
+                       f"of which starting position {_two_places(top['starting_position_cost'])}.")
 
         front = d["front_gap"].sort_values("rank")
         now = front[front["year"] == front["year"].max()].iloc[0]

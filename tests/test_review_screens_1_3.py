@@ -31,7 +31,7 @@ def _parts(engine, rnd) -> dict[str, float]:
     return parts
 
 
-@pytest.mark.parametrize("rnd", [1, 12])
+@pytest.mark.parametrize("rnd", [5, 12])  # below round 5 the tile gives way to a note (AC-33)
 def test_ac36_tile_note_names_largest_by_size(engine, rnd):
     parts = _parts(engine, rnd)
     largest = max(parts, key=lambda p: abs(parts[p]))
@@ -46,7 +46,7 @@ def test_ac36_tile_note_names_largest_by_size(engine, rnd):
         assert "race pace" not in note, (parts, note)
 
 
-@pytest.mark.parametrize("rnd", [1, 12])
+@pytest.mark.parametrize("rnd", [12])  # round 1 now shows a note instead of the parts chart (AC-33)
 def test_ac38_screen1_chart_heading_states_a_figure(engine, rnd):
     app = open_screen("points", rnd)
     parts = _parts(engine, rnd)

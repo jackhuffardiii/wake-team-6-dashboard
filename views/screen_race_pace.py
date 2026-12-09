@@ -33,21 +33,31 @@ def screen_race_pace() -> None:
     close = pace["close_rivals"]
 
     st.title("Race pace")
-    worth = charts.fmt(abs(close), "points")
-    charts.headline(
-        f"Race pace {'gains' if close < 0 else 'costs'} Haas {worth} points per start "
-        f"{'on' if close < 0 else 'against'} its close rivals",
-        f"Grand Prix points per start, 2026 through round {through_round}. Race pace here means the "
-        "points left over once starting position and finishing are accounted for. Each tile compares "
-        "Haas with its close rivals.")
+    # Before round 5 the 2026 grid-slot curve has too few starts (AC-33): the points figures give way to a note.
+    early = through_round < metrics.CURVE_MIN_ROUNDS
     # Differences of the numbers as shown (2.51 s and 1.90 s read as 0.61 s slower, not 0.60), so the
     # screen adds up for a reader with a calculator (#29). Above zero: Haas slower, gains more.
     lap_diff = round(lap.loc["haas", "gap_seconds"], 2) - round(lap.loc["close_rivals", "gap_seconds"], 2)
     places_diff = round(places["haas"], 2) - round(places["close_rivals"], 2)
-    charts.kpi_row([
+    if early:
+        charts.headline(
+            f"Haas's fastest race laps are {charts.fmt(abs(lap_diff), 'seconds')} "
+            f"{'slower' if lap_diff > 0 else 'quicker'} than its close rivals', and it gains "
+            f"{charts.fmt(abs(places_diff), 'points')} {'more' if places_diff >= 0 else 'fewer'} places a race",
+            f"2026 through round {through_round}. Each tile compares Haas with its close rivals.")
+        charts.curve_note(through_round)
+    else:
+        worth = charts.fmt(abs(close), "points")
+        charts.headline(
+            f"Race pace {'gains' if close < 0 else 'costs'} Haas {worth} points per start "
+            f"{'on' if close < 0 else 'against'} its close rivals",
+            f"Grand Prix points per start, 2026 through round {through_round}. Race pace here means the "
+            "points left over once starting position and finishing are accounted for. Each tile compares "
+            "Haas with its close rivals.")
+    charts.kpi_row(([] if early else [
         {"label": "Gained in the race" if close < 0 else "Lost in the race", "value": abs(close),
          "kind": "points", "delta_text": "points per start",
-         "delta_color": "off", "delta_arrow": "off"},
+         "delta_color": "off", "delta_arrow": "off"}]) + [
         {"label": "Race lap gap", "value": lap.loc["haas", "gap_seconds"], "kind": "seconds",
          "delta_text": f"{charts.fmt(abs(lap_diff), 'seconds')} {'slower' if lap_diff > 0 else 'quicker'}",
          "delta_color": "off", "delta_arrow": "off"},
@@ -79,9 +89,9 @@ def screen_race_pace() -> None:
         f"Haas's fastest race laps are {charts.fmt(abs(lap_diff), 'seconds')} "
         f"{'slower' if slower else 'quicker'} than its close rivals', "
         f"{'yet' if slower and gains_more else 'and'} it gains {charts.fmt(places['haas'], 'points')} places "
-        f"a race, {charts.fmt(abs(places_diff), 'points')} {'more' if gains_more else 'fewer'} than they do. "
-        "Once starting position and finishing are set aside, the race is worth "
-        + " and ".join(worth) + ".")
+        f"a race, {charts.fmt(abs(places_diff), 'points')} {'more' if gains_more else 'fewer'} than they do."
+        + ("" if early else " Once starting position and finishing are set aside, the race is worth "
+           + " and ".join(worth) + "."))
 
     with st.expander("Lap gap, finishing position, places gained"):
         charts.timing_tower(pd.DataFrame({

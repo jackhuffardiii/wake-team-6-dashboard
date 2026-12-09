@@ -618,6 +618,12 @@ def nothing_to_show(what: str = "these filters") -> None:
     st.info(f"No data for {what}. Widen the filters to see results.")
 
 
+def curve_note(rounds: int) -> None:
+    """The note that replaces a figure built on the 2026 grid-slot curve before round 5 (AC-33)."""
+    st.info(f"The points split needs at least five rounds of 2026 results; through round {rounds} each "
+            "grid slot has too few starts to say what it is worth. Move the slider to round 5 or later.")
+
+
 def _house(fig: go.Figure, height: int) -> go.Figure:
     fig.update_layout(
         height=height,
