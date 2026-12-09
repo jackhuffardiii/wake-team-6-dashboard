@@ -1,10 +1,10 @@
-# Project: <dashboard name>
+# Project: Haas 2027 car budget (BAN 6020, Team 6)
 
-<One sentence: who the dashboard is for and the decision it helps them make.>
+For Elena Varga, Deputy Team Principal of the Haas F1 Team (fictional), deciding where Haas's 2027 car development budget goes: qualifying speed, race pace, reliability or the pit crew.
 
 | | |
 |---|---|
-| Stakeholder | <name and role, from the brief> |
+| Stakeholder | Elena Varga, Deputy Team Principal, Haas F1 Team (fictional); the board is the second reader |
 | Database | `gridline` on the course server |
 | Spec | `spec.md` (the source of truth for what to build) |
 | Design | `design.md` (each screen as drawn, and the style rules) |

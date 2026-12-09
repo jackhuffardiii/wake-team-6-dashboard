@@ -1,8 +1,8 @@
 # Design
 
 How the dashboard looks: each screen as drawn, and the style rules every
-chart follows. `/dashkit:design` draws the screens from `spec.md` and builds
-`mockup.py`; `/dashkit:review-dashboard` checks the finished app against this
+chart follows. `/dashkit:design` drew the screens from `spec.md`;
+`/dashkit:review-dashboard` checks the finished app against this
 file. The rules live in code in `dashboard/charts.py` and
 `.streamlit/config.toml`; change a rule here and there together. Once the
 dashboard is finished, the team makes the look its own in Make it yours
@@ -248,7 +248,18 @@ Through round  [====|] 12   | Haas has the slowest stops of any group, 1.50 s be
 
 ## Make it yours
 
-<What your team made its own, and why, in a few sentences, in your own words. Written at the end of /dashkit:make-it-yours.>
+We made the dashboard look and read like a Formula 1 timing screen, because
+Elena and the board read those screens every race weekend. The template's
+light theme became a dark timing-screen base in Titillium Web, with Haas red
+for Haas and purple for the best group, the way a fastest sector shows. We
+reordered the app answer first (#46): five screens in order of points at
+stake, each headline stating one takeaway, so the top lines read in order
+tell the whole story. Screen 2 now leads with a starting grid of cars in each
+team's livery under the five starting lights (#48), the quadrant, stopwatch
+and sector-square charts replaced plain bars on screens 3 to 5 (#29), and the
+app opens on a one-screen cover page with the answer, the database and
+Elena's brief one click away (#51). Every new number on screen has a
+reconciliation test.
 
 ---
 
