@@ -139,6 +139,13 @@ Filters:
 - **AC-30** (question 8): Given the default view, when screen 2 loads, then beside the Q1 gap it counts the climbs where each cause changed most: Q1 gap 8, finishing rate 3, pit stops 2 and mechanical failure rate 1, ties counting for every tied cause.
 - **AC-31** (questions 7 and 8): Given final standings from 2006 to 2025, when screen 1 loads, then "It has been done" shows exactly six climbs, each from its start position to its finish position: Red Bull 2006 to 2007 (7th to 5th), Williams 2006 to 2007 (8th to 4th), Renault 2009 to 2010 (8th to 5th), Haas 2017 to 2018 (8th to 5th, highlighted), Racing Point 2019 to 2020 (7th to 4th) and Aston Martin 2022 to 2023 (7th to 5th); each is labelled with its cause that changed most, as in AC-18; and the headline states that qualifying speed changed most in 4 of the 6. The positions match `season_constructor_standing`, and the "Through round" slider does not change them.
 - **AC-32** (questions 1 to 6): Given any "Through round" value from 1 to 12, when any of screens 1 to 5 loads with that value, then every 2026 figure on it is read from results up to that round.
+- **AC-33** (question 2): Given a "Through round" value from 1 to 4, when screens 1 to 4 load, then each figure built on the 2026 grid-slot curve (screen 1's split of the gap, screen 2's points worth of the Q1 gap, screen 3's race pace points, screen 4's points lost to failures) is replaced by a note that the curve needs at least five rounds, and every other figure on the screen still shows.
+- **AC-34** (question 8): Given the default view, when screen 2 loads, then the chart counting climbs by the cause that changed most draws no bar in Haas red.
+- **AC-35** (question 2): Given the default view, when screen 2 loads, then a note beside the starting grid states that its points per slot use the 2025 and 2026 curve, while screens 1 and 4 use 2026 only.
+- **AC-36** (question 2): Given any "Through round" value from 1 to 12, when screen 1 loads, then the starting position tile's note names the part of the gap that is largest in size, whatever its sign.
+- **AC-37** (question 4): Given Haas and the close rivals lose the same points per entry to mechanical failures, to two decimals, when screen 4 loads, then its corner headline says the cost is the same, not more or less.
+- **AC-38** (questions 1 to 4): Given the default view, when screens 1, 3 and 4 load, then each chart heading states at least one figure from the chart under it.
+- **AC-39** (questions 1 to 8): Given any "Through round" value from 1 to 12, when any screen loads, then counts of one read in the singular ("1 race"), and the address `/cover` opens the cover with no "Page not found" message.
 
 ## Out of scope
 
