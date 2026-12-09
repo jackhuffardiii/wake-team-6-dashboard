@@ -8,9 +8,9 @@ acceptance criteria and the tests that prove it.
 |---|---|---|
 | 1. Data connection | The app reads the team's database, locally and on Community Cloud | #15 |
 | 2. Data layer | Every metric in the spec has a tested function in `dashboard/metrics.py` | #16, #17, #18, #19, #20, #21, #22 |
-| 3. Views | Each stakeholder question has a screen section that answers it, built as `design.md` draws it | #23, #24, #25, #26 |
-| 4. Filters | The interactions the spec lists work, and the numbers still reconcile | #27, #28 |
-| 5. Polish and deploy | The app follows every rule in `design.md`; `mockup.py` is gone; the live app link is in the README | #29, #30 |
+| 3. Views | Each stakeholder question has a screen section that answers it, built as `design.md` draws it | #23, #24, #25, #26, #56, #59 |
+| 4. Filters | The interactions the spec lists work, and the numbers still reconcile | #27, #28, #57, #60, #61 |
+| 5. Polish and deploy | The app follows every rule in `design.md`; `mockup.py` is gone; the live app link is in the README | #29, #30, #58, #62, #63, #64 |
 | 6. Make it yours | The team makes the dashboard its own, starting from a cover page; every test still passes. | #31 |
 
 ## Critical path
@@ -44,7 +44,7 @@ Work that can run in parallel once #16 lands: #17, #18, #20 and the screen 4 cha
 | #26 | Screen 4: How teams climbed | Mariana | #21, #22, #23 |
 | #27 | "Through round" slider on screens 1 to 3 | Jack | #23, #24, #25 |
 | #28 | Climb dropdown on screen 4 | Jada | #26 |
-| #29 | Polish: every screen follows design.md, and mockup.py is gone | Mariana | #27, #28 |
+| #29 | Polish: every screen follows design.md, and mockup.py is gone | Mariana | #27, #28, #57, #60, #61 |
 | #30 | Final deploy and live check | Jack | #29 |
 | #31 | Make it yours: cover page and the team's own look | Mariana | #30 |
 
@@ -56,4 +56,4 @@ When the dashboard is finished, a Pitch Lead (or the Pitch Lead side-quest holde
 becomes a GitHub Issue labeled `phase-1` through `phase-6`, for the phase it
 belongs to, and each review adds one line below.
 
-<Filled in by /dashkit:review-dashboard: one line per review, "- YYYY-MM-DD: fixes in #n, #n".>
+- 2026-12-08: fixes in #56, #57, #58, #59, #60, #61, #62, #63, #64
