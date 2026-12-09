@@ -34,6 +34,7 @@ pages = [
 ]
 screen_cover.screens = pages[1:]  # the cover's cards link to the five screens
 page = st.navigation(pages)
+charts.livery()  # the team's look on every screen (design.md, Make it yours)
 charts.checkered_strip(st.sidebar)
 charts.checkered_strip()  # the banner at the top of every screen (design.md, Page)
 if page.title == cover.title:  # the cover needs no filters (design.md, "The cover page")

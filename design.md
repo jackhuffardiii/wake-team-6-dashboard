@@ -31,7 +31,7 @@ four except Haas), top four.
 | 5 | Pit lane | A stopwatch strip: each group's typical stop (the mean of its per-race median stop) as a dot on its own lane, the axis zoomed in on the times, Haas red, the quickest group purple, each label carrying its gap to Haas | Real stop times, with the 1.5 s gap visible; Haas's dot minus a group's is that group's tile | The per-stop gap race by race against all three groups as a table; per-race pit-lane time gap (Haas the baseline) and stops per classified car, as a timing tower; a note on why it covers 11 races | Per stop vs close rivals · vs midfield · vs top four |
 
 Numbers in the drawings are the spec's round 12 figures, for scale only.
-Every screen carries the checkered strip at the top and the "Through round"
+Every screen carries the livery band (the checkered strip) at the top and the "Through round"
 slider in the sidebar.
 
 ### Home: the cover page (where the app opens; #31, Make it yours)
@@ -248,7 +248,19 @@ Through round  [====|] 12   | Haas has the slowest stops of any group, 1.50 s be
 
 ## Make it yours
 
-<What your team made its own, and why, in a few sentences, in your own words. Written at the end of /dashkit:make-it-yours.>
+The whole dashboard wears an F1 livery: a high-tech car in carbon black,
+Haas red and bright white (Jack Huffard, 9 December 2026). The page is near
+black with a faint carbon weave and a red glow in the top corner. The
+checkered strip became a livery band: a red flash cut on the diagonal, two
+white pinstripes, then the checkered flag. Headlines are white, heavy and
+italic, each behind a small red-and-white flash. Number tiles are carbon
+panels with a red top edge and a cut corner. The sidebar is black, edged in
+red. Buttons are red or carbon parallelograms in capitals. The cover's title
+is set in capitals, beside a red and a white racing stripe. Why: the
+dashboard is for an F1 team, and it should look like it belongs on the pit
+wall. Data colors did not change: Haas is still Haas red and the best group
+still purple. Every text color still clears 4.5 to 1, and
+`tests/test_livery.py` checks it.
 
 ---
 
@@ -260,7 +272,7 @@ change, with this file updated in the same commit.
 
 ### Page
 
-- Each screen opens with the checkered strip (`charts.checkered_strip`), then
+- Each screen opens with the livery band (`charts.checkered_strip`), then
   one sentence stating the main takeaway, then a row of up to three headline
   numbers (`charts.kpi_row`), each shown against a comparison: the close
   rivals, a target, or the average.
@@ -319,8 +331,9 @@ the chart with the team before building it, and add a row here.
 
 ### Color and type
 
-- A dark timing-screen base: background `#15151E`, panels `#1F1F2B`, text
-  `#F0F0F3`, secondary text `#9A9AA6`.
+- The team's livery (Make it yours): a carbon-black background `#07070A`,
+  carbon panels `#131317`, bright white text `#FFFFFF`, secondary text
+  `#A7A7B2`. `charts.livery()` applies the look to every screen.
 - Haas is always Haas red (`#E6002D`); the other groups are gray. Purple
   (`#C77DFF`) marks the best group on a chart, like a fastest sector.
 - Red no longer marks a loss. A loss reads from the bar's direction and its
@@ -329,21 +342,27 @@ the chart with the team before building it, and add a row here.
   8 December 2026).
 - Haas red and purple fill bars, arrows and chips only. Every label and
   number is drawn in the text or secondary text color, so text keeps a
-  contrast of at least 4.5 to 1 (text 15.9, secondary 6.5 on the
-  background); fills keep at least 3 to 1 (Haas red 3.8, purple 6.7).
+  contrast of at least 4.5 to 1 (text 20.1, secondary 8.4 on the
+  background); fills keep at least 3 to 1 (Haas red 4.2, purple 7.5).
+  `tests/test_livery.py` checks these, and that `.streamlit/config.toml`
+  matches `dashboard/charts.py`.
 - Wherever a single team appears (the climbs, the tie-out, group
   membership), a small chip in its livery color sits beside its name
   (`charts.team_chip`; colors in `charts.LIVERY`, our own picks, keyed on
   today's team, so Renault shows Alpine's color). No real logos, ever.
   The grid's cars are our own drawing in the same livery colors. Ferrari
   is a deeper red (`#A6051A`) than Haas red, so only Haas reads as Haas.
-- Titillium Web for headlines and numbers.
+- Titillium Web for headlines and numbers; headlines and headline numbers in
+  heavy italic (900), tile labels in spaced capitals.
 - A category keeps the same color on every chart.
 - Color never carries a meaning alone: the headline or a label says it too.
-- Nothing decorative beyond the checkered strip and, from Make it yours,
-  the five starting lights over the screen 2 grid (a lamp red, `#FF1E1E`,
-  that never marks data): no 3-D, no background images, gridlines only
-  where reading a value needs them.
+- Nothing decorative beyond what Make it yours added: the livery band
+  (red flash, white pinstripes, checkered flag), the faint carbon weave and
+  red glow behind the page, the red-and-white flash before each headline,
+  the red edges on tiles, sidebar and tables, and the five starting lights
+  over the screen 2 grid (a lamp red, `#FF1E1E`, that never marks data).
+  None of these carries data. No 3-D, no pictures, gridlines only where
+  reading a value needs them.
 
 ### When there is nothing to show
 

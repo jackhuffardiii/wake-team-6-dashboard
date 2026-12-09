@@ -66,7 +66,7 @@ def screen_cover() -> None:
 
     # Each row sits in a keyed container, so charts.cover_compact can let it
     # wrap onto more lines in a narrow window instead of cutting text off.
-    start, brief, _ = st.container(key="cover_buttons").columns([2.2, 1.3, 3])
+    start, brief, _ = st.container(key="cover_buttons").columns([2.2, 1.9, 2.4])
     if start.button("Start with the answer", type="primary", icon=":material/flag:", use_container_width=True):
         st.switch_page(screens[0])
     if brief.button("Read Elena's brief", icon=":material/mail:", use_container_width=True):
