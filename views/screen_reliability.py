@@ -80,12 +80,15 @@ def screen_reliability() -> None:
 
     # One quadrant chart instead of two side by side (#29): how often each group
     # breaks down across, what it costs up, crossed at the close rivals.
-    breaks_more = haas["mechanical_failure_rate"] > close["mechanical_failure_rate"]
-    costs_less = lost["haas"] < lost["close_rivals"]
-    corner = (f"Breaks down {'more' if breaks_more else 'less'}, "
-              f"costs {'less' if costs_less else 'more'}")
+    rate_h, rate_c = round(haas["mechanical_failure_rate"], 3), round(close["mechanical_failure_rate"], 3)
+    lost_h, lost_c = round(lost["haas"], 2), round(lost["close_rivals"], 2)  # a tie is a tie as printed
+    breaks = "as often" if rate_h == rate_c else ("more" if rate_h > rate_c else "less")
+    costs = "the same" if lost_h == lost_c else ("less" if lost_h < lost_c else "more")
+    corner = f"Breaks down {breaks}, costs {costs}"
     # The page headline already gives the numbers; this one teaches the reader where to look.
-    charts.headline(f"Haas sits in the \"{corner.lower()}\" corner, compared with its close rivals",
+    charts.headline(f"Haas sits in the \"{corner.lower()}\" corner, compared with its close rivals: "
+                    f"{charts.fmt(haas['mechanical_failure_rate'], 'percent')} of entries, "
+                    f"{charts.fmt(lost['haas'], 'points')} points lost per entry",
                     "Each dot is a group: share of entries (starts plus non-starters) ending in a mechanical "
                     "failure across, points lost to failures per entry up. Dashed lines cross at the close rivals.")
     quad = pd.DataFrame({"group": [labels[g] for g in rates.index],
@@ -99,7 +102,7 @@ def screen_reliability() -> None:
     st.caption("Points lost is an estimate: each failure counts the points a car is expected to score "
                "from its grid slot, on the 2026 curve. A failure with no grid slot counts as zero.")
 
-    with st.expander("Why failures cost Haas little, and finishing and incidents"):
+    with st.expander("Every group's failures, finishing and incidents"):
         charts.headline("Why: Haas starts near the back, where a start is worth "
                         f"{charts.fmt(slot_value['haas'], 'points')} points"
                         + (", the least of any group" if lowest else ""),
@@ -113,6 +116,9 @@ def screen_reliability() -> None:
             "from any grid slot.")
         charts.timing_tower(pd.DataFrame({
             "Group": [GROUP_NAMES[g] for g in rates.index],
+            "Mechanical failure rate": [_with_count(r.mechanical_failure_rate, r.mechanical_failures, r.entries)
+                                        for r in rates.itertuples()],
+            "Points lost per entry": [charts.fmt(lost[g], "points") for g in rates.index],
             "Finishing rate": [_with_count(finishing.loc[g, "finishing_rate"], finishing.loc[g, "classified"],
                                            finishing.loc[g, "starts"]) for g in rates.index],
             "Incident rate": [_with_count(r.incident_rate, r.incidents, r.entries) for r in rates.itertuples()],
