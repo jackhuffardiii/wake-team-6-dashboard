@@ -152,7 +152,8 @@ def test_navigation_reaches_five_screens_in_points_order(engine):
 
         def record(pages, *args, **kwargs):
             flat = [p for v in pages.values() for p in v] if isinstance(pages, dict) else list(pages)
-            st.session_state["_pages"] = [(p.title, p.url_path or "cover") for p in flat]
+            # the hidden entry that serves /cover is not a menu item (#64)
+            st.session_state["_pages"] = [(p.title, p.url_path or "cover") for p in flat if p.visibility != "hidden"]
             return real(pages, *args, **kwargs)
 
         st.navigation = record

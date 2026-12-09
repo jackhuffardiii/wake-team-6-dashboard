@@ -115,6 +115,7 @@ def screen_points() -> None:
     cost, gap = float(close["starting_position_cost"]), float(close["gap"])
     close_parts = _split_parts(close, by_cause.loc["close_rivals"])
     biggest = close_parts.loc[close_parts["cost"].idxmax(), "part"]
+    biggest_size = close_parts.loc[close_parts["cost"].abs().idxmax(), "part"]  # largest whichever way it points
     if gap < 0:  # early rounds: Haas ahead of its close rivals
         takeaway = (f"Haas scores {_two_places(-gap)} more points per start than its close rivals; "
                     f"starting position {'costs' if cost > 0 else 'adds'} {_two_places(abs(cost))}")
@@ -132,7 +133,7 @@ def screen_points() -> None:
         {"label": "Points per start", "value": per_start["haas"], "kind": "points",
          "delta": per_start["haas"] - per_start["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
         {"label": "Starting position cost", "value": cost, "kind": "points",
-         "delta_text": "largest part" if biggest == "Starting position" else f"{biggest.lower()} is larger",
+         "delta_text": "largest part" if biggest_size == "Starting position" else f"{biggest_size.lower()} is larger",
          "delta_color": "off"},
         {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
          "delta": standings[ahead_id] - standings["haas"],
@@ -143,7 +144,8 @@ def screen_points() -> None:
     largest = close_parts["cost"].max()
     favor = ["Race pace" if p.startswith("Race pace") else p for p in close_parts.loc[close_parts["cost"] < 0, "part"]]
     if gap >= 0 and len(favor) == 1:
-        parts_takeaway = f"{favor[0]} is the one part that runs in Haas's favor"
+        parts_takeaway = (f"{favor[0]} is the one part that runs in Haas's favor, by "
+                          f"{_two_places(-close_parts['cost'].min())} points per start")
     elif gap >= 0 and favor:
         parts_takeaway = f"{' and '.join(favor)} run in Haas's favor; {biggest.lower()} costs most"
     elif gap >= 0:
@@ -152,7 +154,9 @@ def screen_points() -> None:
         parts_takeaway = (f"Haas leads its close rivals by {_two_places(-gap)} points per start; "
                           f"{biggest.lower()} still costs it {_two_places(largest)}")
     else:
-        parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start, ahead on every part"
+        parts_takeaway = f"Haas leads its close rivals by {_two_places(-gap)} points per start"
+        if largest < 0:  # a part at exactly 0.00 is not "ahead"
+            parts_takeaway += ", ahead on every part"
     charts.headline(
         parts_takeaway,
         "Grand Prix points per start. Each bar starts where the one above ended; a bar running left "

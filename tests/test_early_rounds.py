@@ -59,9 +59,12 @@ def test_no_headline_states_a_negative_number(engine, page, rnd):
 
 
 def test_starting_position_tile_says_largest_part_only_when_it_is(engine):
-    """At round 1 finishing, not starting position, is the largest part."""
+    """At round 1 starting position is the largest part by size (-1.60), though it points the other way.
+
+    Changed in #60: parts are compared by absolute size, not signed value (the
+    old assertion expected finishing to be largest by signed value)."""
     tile = _tile(open_screen("points", 1), "starting position cost")
-    assert "largest" not in tile.delta.lower(), tile.delta
+    assert tile.delta.lower() == "largest part", tile.delta
 
 
 def test_screen_5_says_haas_faster_where_its_stops_beat_a_group(engine):
