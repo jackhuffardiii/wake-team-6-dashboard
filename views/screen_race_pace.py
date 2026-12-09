@@ -58,8 +58,9 @@ def screen_race_pace() -> None:
 
     # One quadrant chart, then the sentence that reads it (#29): why a slower car still gains.
     slower, gains_more = lap_diff > 0, places_diff >= 0
-    charts.headline("Slower over a lap, but Haas makes up places in the race" if slower and gains_more
-                    else "How the race plays out for Haas",
+    charts.headline(f"{'Slower' if slower else 'Quicker'} over a lap by {charts.fmt(abs(lap_diff), 'seconds')}, "
+                    f"{'but' if slower == gains_more else 'and'} Haas makes up "
+                    f"{charts.fmt(abs(places_diff), 'points')} {'more' if gains_more else 'fewer'} places a race",
                     "Each dot is a group: its race lap gap to the fastest car across, places gained a race "
                     "up. Dashed lines cross at the close rivals.")
     quad = pd.DataFrame({"group": [GROUP_NAMES[g] for g in lap.index],
