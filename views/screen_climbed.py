@@ -181,7 +181,9 @@ def screen_speed() -> None:
         {"label": "Q1 gap", "value": q1["haas"], "kind": "seconds",
          "delta": q1["haas"] - q1["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
         {"label": "Average qualifying position", "value": grid["haas"], "kind": "points",
-         "delta": grid["haas"] - grid["close_rivals"], "versus": "vs close rivals", "delta_color": "off"},
+         "delta_text": f"{charts.fmt(abs(grid['haas'] - grid['close_rivals']), 'points')} places "
+                       f"{'behind' if grid['haas'] >= grid['close_rivals'] else 'ahead of'} close rivals",
+         "delta_color": "off", "delta_arrow": "off"},
         {"label": f"{MEASURE_NAMES[leader]} led", "value": f"{counts[leader]} of {total}",
          "kind": "text", "delta_text": f"since {d['climbs']['from_year'].min()}",
          "delta_color": "off", "delta_arrow": "off"},
@@ -198,6 +200,8 @@ def screen_speed() -> None:
                "in its colors; dotted lines mark where the top four's teams end, then the close rivals' "
                "and Haas's. Each slot shows the average Grand Prix points of every start from it in "
                "2025 and 2026 so far.")
+    st.caption("Slot points here use 2025 and 2026 together, since one season gives too few starts per "
+               "slot; screens 1 and 4 use 2026 only.")
 
     left, right = st.columns(2)
     with left:
@@ -212,7 +216,7 @@ def screen_speed() -> None:
         charts.headline(f"The {subject} changed most in {counts[leader]} of {total} climbs", f"Climbs where each cause changed most, out of {total}.")
         bars = pd.DataFrame({"cause": [MEASURE_NAMES[m] for m in counts.index], "climbs": counts.values})
         charts.show(charts.ranked_bar(bars, "cause", "climbs", kind="count",
-                                      highlight=MEASURE_NAMES[leader]))
+                                      highlight="", best=MEASURE_NAMES[leader]))
         number = NUMBER_WORDS.get(total, str(total))
         st.caption(f"Ties count for each tied cause. {number.capitalize()} climbs show patterns, not a "
                    "formula; 2026 brought a major rules reset.")
