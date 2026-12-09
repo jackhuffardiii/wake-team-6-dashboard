@@ -64,13 +64,15 @@ def screen_cover() -> None:
         "One-lap speed, race pace, reliability or the pit crew: five screens for Elena Varga, "
         "Deputy Team Principal, before the board sets the budget on 3 September 2026.")
 
-    start, brief, _ = st.columns([2.2, 1.3, 3])
+    # Each row sits in a keyed container, so charts.cover_compact can let it
+    # wrap onto more lines in a narrow window instead of cutting text off.
+    start, brief, _ = st.container(key="cover_buttons").columns([2.2, 1.3, 3])
     if start.button("Start with the answer", type="primary", icon=":material/flag:", use_container_width=True):
         st.switch_page(screens[0])
     if brief.button("Read Elena's brief", icon=":material/mail:", use_container_width=True):
         _brief()
 
-    answer, data = st.columns([1, 1], gap="medium")
+    answer, data = st.container(key="cover_numbers").columns([1, 1], gap="medium")
     with answer:
         charts.cover_label(f"The answer, through round {int(latest['round'])}")
         charts.kpi_row([
@@ -90,5 +92,6 @@ def screen_cover() -> None:
         ])
 
     charts.cover_label("Five screens, one question each")
-    for column, page, name, number in zip(st.columns([1.5, 1.4, 1, 1, 1]), screens, SHORT_NAMES, range(1, 6)):
+    links = st.container(key="cover_links").columns([1.5, 1.4, 1, 1, 1])
+    for column, page, name, number in zip(links, screens, SHORT_NAMES, range(1, 6)):
         column.page_link(page, label=f"{number}. {name}", icon=":material/arrow_forward:")

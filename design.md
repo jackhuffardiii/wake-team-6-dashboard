@@ -37,6 +37,8 @@ slider in the sidebar.
 ### Home: the cover page (where the app opens; #31, Make it yours)
 
 One laptop screen (1366 x 768), no scrolling (Simon Malone, 8 December 2026).
+In a narrower window the rows wrap instead of cutting text off: the car steps
+aside, the answer and data tiles stack, and on a phone the tiles go two by two.
 
 ```
 SIDEBAR (no slider)         | ┃ ●●●●● starting lights                                   ┃
