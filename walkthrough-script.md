@@ -198,4 +198,7 @@ this year, the fourth-widest gap since 2006.
 
 **"Do the numbers change after another race?"** The "Through round" slider
 in the sidebar sets every 2026 figure and the groups. It defaults to the
-latest round, 12.
+latest round, 12. Below round 5 the points figures (screen 1's split,
+screen 2's worth of the Q1 gap, the race pace points and the points lost to
+failures) give way to a note, because four races are too few to price a
+grid slot. If you demo the slider, drag it to 5 or later.
