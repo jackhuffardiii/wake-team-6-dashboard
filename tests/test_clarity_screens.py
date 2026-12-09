@@ -106,7 +106,7 @@ def test_quadrant_crosses_at_the_reference_and_names_its_corners():
     lines = [s for s in fig.layout.shapes if s.line.dash == "dash"]
     assert any(s.x0 == s.x1 == 1.9 for s in lines), "a dashed line through the close rivals' x"
     assert any(s.y0 == s.y1 == 1.58 for s in lines), "a dashed line through the close rivals' y"
-    texts = {a.text for a in fig.layout.annotations}
+    texts = {a.text.replace("<br>", " ") for a in fig.layout.annotations}  # corners sit on two lines (narrow windows)
     assert set(CORNERS.values()) <= texts
 
 

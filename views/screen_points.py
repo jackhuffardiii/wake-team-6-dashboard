@@ -136,7 +136,7 @@ def screen_points() -> None:
          "delta_color": "off"},
         {"label": f"Standings, {charts.ordinal(haas_position)}", "value": standings["haas"], "kind": "count",
          "delta": standings[ahead_id] - standings["haas"],
-         "versus": f"pts behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "off"},
+         "versus": f"behind {charts.ordinal(target)} ({names[ahead_id]})", "delta_color": "off"},  # no "pts", so it fits a narrow window
     ])
 
     # The gap to the close rivals in four parts, and the pit lane in seconds
