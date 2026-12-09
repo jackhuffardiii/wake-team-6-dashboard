@@ -249,17 +249,27 @@ Through round  [====|] 12   | Haas has the slowest stops of any group, 1.50 s be
 
 ## Make it yours
 
-The whole dashboard wears an F1 livery: a high-tech car in carbon black,
-Haas red and bright white (Jack Huffard, 9 December 2026). The page is near
+We made three things our own. Why for all three: the dashboard is for an F1
+team, and it should look like it belongs on the pit wall.
+
+The cover page (#31). The app opens on one laptop screen with the question,
+the answer in three numbers, the gridline database in four, and Elena's
+brief a click away.
+
+The starting grid (#48). Screen 2 leads with the field drawn as F1 cars,
+lined up in grid order under five starting lights, so Haas's spot near the
+back is the first thing you see.
+
+The livery (Jack Huffard, 8 December 2026). The whole dashboard wears an F1
+livery: a high-tech car in carbon black,
+Haas red and bright white. The page is near
 black with a faint carbon weave and a red glow in the top corner. The
 checkered strip became a livery band: a red flash cut on the diagonal, two
 white pinstripes, then the checkered flag. Headlines are white, heavy and
 italic, each behind a small red-and-white flash. Number tiles are carbon
 panels with a red top edge and a cut corner. The sidebar is black, edged in
 red. Buttons are red or carbon parallelograms in capitals. The cover's title
-is set in capitals, beside a red and a white racing stripe. Why: the
-dashboard is for an F1 team, and it should look like it belongs on the pit
-wall. Data colors did not change: Haas is still Haas red and the best group
+is set in capitals, beside a red and a white racing stripe. Data colors did not change: Haas is still Haas red and the best group
 still purple. Every text color still clears 4.5 to 1, and
 `tests/test_livery.py` checks it.
 
